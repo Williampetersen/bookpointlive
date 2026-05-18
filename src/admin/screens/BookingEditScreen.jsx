@@ -1,21 +1,25 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch, bpPost } from "../api/client";
+import { queueAdminToast } from "../utils/adminToast";
 
-function toDateInput(mysqlOrIso){
-  if(!mysqlOrIso) return "";
-  const s = String(mysqlOrIso).replace("T"," ").slice(0,19);
-  return s.slice(0,10);
+function toDateInput(mysqlOrIso) {
+  if (!mysqlOrIso) return "";
+  const s = String(mysqlOrIso).replace("T", " ").slice(0, 19);
+  return s.slice(0, 10);
 }
-function toTimeInput(mysqlOrIso){
-  if(!mysqlOrIso) return "";
-  const s = String(mysqlOrIso).replace("T"," ").slice(0,19);
-  return s.slice(11,16);
+
+function toTimeInput(mysqlOrIso) {
+  if (!mysqlOrIso) return "";
+  const s = String(mysqlOrIso).replace("T", " ").slice(0, 19);
+  return s.slice(11, 16);
 }
-function mysqlFromDateTime(dateStr, timeStr){
+
+function mysqlFromDateTime(dateStr, timeStr) {
   return `${dateStr} ${timeStr}:00`;
 }
-function mysqlFromDateObj(d){
-  if (!(d instanceof Date) || isNaN(d.getTime())) return "";
+
+function mysqlFromDateObj(d) {
+  if (!(d instanceof Date) || Number.isNaN(d.getTime())) return "";
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
@@ -23,19 +27,22 @@ function mysqlFromDateObj(d){
   const mm = String(d.getMinutes()).padStart(2, "0");
   return `${y}-${m}-${day} ${hh}:${mm}:00`;
 }
-function normalizeSlots(slots){
+
+function normalizeSlots(slots) {
   if (!Array.isArray(slots)) return [];
-  return slots.map((s) => {
-    if (typeof s === "string") return s;
-    if (typeof s === "number") return String(s);
-    if (s && typeof s === "object") {
-      return String(s.time || s.start_time || s.start || s.label || s.value || "");
-    }
-    return "";
-  }).filter(Boolean);
+  return slots
+    .map((s) => {
+      if (typeof s === "string") return s;
+      if (typeof s === "number") return String(s);
+      if (s && typeof s === "object") {
+        return String(s.time || s.start_time || s.start || s.label || s.value || "");
+      }
+      return "";
+    })
+    .filter(Boolean);
 }
 
-export default function BookingEditScreen(){
+export default function BookingEditScreen() {
   const id = useMemo(() => {
     const p = new URLSearchParams(window.location.search);
     return parseInt(p.get("id") || "0", 10);
@@ -46,6 +53,7 @@ export default function BookingEditScreen(){
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  const [toast, setToast] = useState("");
   const [data, setData] = useState(null);
 
   const [services, setServices] = useState([]);
@@ -79,7 +87,6 @@ export default function BookingEditScreen(){
   const [status, setStatus] = useState("pending");
   const [adminNotes, setAdminNotes] = useState("");
   const [summarySaving, setSummarySaving] = useState(false);
-  const [summaryMsg, setSummaryMsg] = useState("");
   const [summary, setSummary] = useState({
     customer_name: "",
     customer_email: "",
@@ -94,14 +101,13 @@ export default function BookingEditScreen(){
   const [rsLoading, setRsLoading] = useState(false);
   const [rsSaving, setRsSaving] = useState(false);
   const [rsErr, setRsErr] = useState("");
-  const [rsOk, setRsOk] = useState("");
 
   useEffect(() => {
     if (!id) return;
     (async () => {
       setLoading(true);
       setErr("");
-      try{
+      try {
         const res = await bpFetch(`/admin/bookings/${id}`);
         const d = normalizeBookingResponse(res);
         setData(d);
@@ -113,17 +119,15 @@ export default function BookingEditScreen(){
         setRsTime(toTimeInput(booking.start_datetime || booking.start));
         setRsSlots([]);
         setRsErr("");
-        setRsOk("");
         setSummary({
           customer_name: cust.name || booking.customer_name || "",
           customer_email: cust.email || booking.customer_email || "",
           customer_phone: cust.phone || booking.customer_phone || "",
-          agent_id: (d?.agent?.id) || booking.agent_id || 0,
+          agent_id: d?.agent?.id || booking.agent_id || 0,
         });
-        setSummaryMsg("");
-      }catch(e){
+      } catch (e) {
         setErr(e?.message || "Failed to load booking");
-      }finally{
+      } finally {
         setLoading(false);
       }
     })();
@@ -132,15 +136,17 @@ export default function BookingEditScreen(){
   useEffect(() => {
     let alive = true;
     (async () => {
-      try{
+      try {
         const res = await bpFetch("/admin/agents");
         const list = res?.data || res?.items || res?.data?.items || [];
         if (alive) setAgentsList(list);
-      }catch(e){
+      } catch (e) {
         if (alive) setAgentsList([]);
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -170,6 +176,12 @@ export default function BookingEditScreen(){
   }, [isNew]);
 
   useEffect(() => {
+    if (!toast) return undefined;
+    const timeout = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
+  useEffect(() => {
     (async () => {
       if (!isNew) return;
       if (!newServiceId || !newAgentId || !newDate) return;
@@ -180,7 +192,7 @@ export default function BookingEditScreen(){
         const res = await bpFetch(
           `/admin/availability/slots?service_id=${encodeURIComponent(newServiceId)}&agent_id=${encodeURIComponent(newAgentId)}&date=${encodeURIComponent(newDate)}`
         );
-        const payload = res?.data?.data ? res.data.data : (res?.data ? res.data : res);
+        const payload = res?.data?.data ? res.data.data : res?.data ? res.data : res;
         const slots = payload?.slots || [];
         const normalized = normalizeSlots(slots);
         setNewSlots(normalized);
@@ -201,75 +213,75 @@ export default function BookingEditScreen(){
     (async () => {
       if (!rsDate || !data) return;
       const booking = data.booking || data || {};
-      const agentId = (data.agent?.id) || booking.agent_id || 0;
-      const serviceId = (data.service?.id) || booking.service_id || 0;
+      const agentId = data.agent?.id || booking.agent_id || 0;
+      const serviceId = data.service?.id || booking.service_id || 0;
 
       setRsLoading(true);
       setRsErr("");
-      setRsOk("");
-      try{
+      try {
         const res = await bpFetch(`/admin/availability/slots?date=${rsDate}&agent_id=${agentId}&service_id=${serviceId}`);
-        const payload = res?.data?.data ? res.data.data : (res?.data ? res.data : res);
+        const payload = res?.data?.data ? res.data.data : res?.data ? res.data : res;
         const slots = payload?.slots || [];
         const normalized = normalizeSlots(slots);
         setRsSlots(normalized);
         if (normalized.length && !normalized.includes(rsTime)) setRsTime(normalized[0] || "");
         if (!normalized.length) setRsTime("");
-      }catch(e){
+      } catch (e) {
         setRsSlots([]);
         setRsTime("");
         setRsErr(e?.message || "Failed to load available times");
-      }finally{
+      } finally {
         setRsLoading(false);
       }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rsDate]);
 
-  async function save(payload){
+  async function save(payload, successMessage = "") {
     setSaving(true);
     setErr("");
-    try{
+    try {
       const res = await bpFetch(`/admin/bookings/${id}`, { method: "PATCH", body: payload });
       const d = normalizeBookingResponse(res);
       setData(d);
-    }catch(e){
+      if (successMessage) setToast(successMessage);
+    } catch (e) {
       setErr(e?.message || "Save failed");
-    }finally{
+    } finally {
       setSaving(false);
     }
   }
 
-  async function saveSummary(){
+  async function saveSummary() {
     if (!id) return;
     setSummarySaving(true);
-    setSummaryMsg("");
-    try{
-      await save({
-        customer_name: summary.customer_name,
-        customer_email: summary.customer_email,
-        customer_phone: summary.customer_phone,
-        agent_id: summary.agent_id || 0,
-      });
-      setSummaryMsg("Summary saved");
-    }catch(e){
-      setSummaryMsg(e?.message || "Summary save failed");
-    }finally{
+    try {
+      await save(
+        {
+          customer_name: summary.customer_name,
+          customer_email: summary.customer_email,
+          customer_phone: summary.customer_phone,
+          agent_id: summary.agent_id || 0,
+        },
+        "Summary saved."
+      );
+    } catch (e) {
+      setErr(e?.message || "Summary save failed");
+    } finally {
       setSummarySaving(false);
     }
   }
 
-  async function saveReschedule(){
-    if(!id) return;
-    if(!rsDate || !rsTime){
+  async function saveReschedule() {
+    if (!id) return;
+    if (!rsDate || !rsTime) {
       setRsErr("Please select date and time");
       return;
     }
 
     setRsSaving(true);
     setRsErr("");
-    setRsOk("");
-    try{
+    try {
       const start = mysqlFromDateTime(rsDate, rsTime);
       const booking = data?.booking || data || {};
       const service = data?.service || {};
@@ -280,7 +292,7 @@ export default function BookingEditScreen(){
 
       await bpFetch(`/admin/bookings/${id}/reschedule`, {
         method: "POST",
-        body: JSON.stringify({ start_datetime: start, end_datetime: end })
+        body: JSON.stringify({ start_datetime: start, end_datetime: end }),
       });
 
       const res = await bpFetch(`/admin/bookings/${id}`);
@@ -289,15 +301,15 @@ export default function BookingEditScreen(){
       const b = payload?.booking || payload || {};
       setRsDate(toDateInput(b.start_datetime || b.start));
       setRsTime(toTimeInput(b.start_datetime || b.start));
-      setRsOk("Rescheduled successfully");
-    }catch(e){
+      setToast("Rescheduled successfully.");
+    } catch (e) {
       setRsErr(e?.message || "Reschedule failed");
-    }finally{
+    } finally {
       setRsSaving(false);
     }
   }
 
-  async function handleDelete(){
+  async function handleDelete() {
     if (!id) return;
     if (!window.confirm("Delete this booking? This cannot be undone.")) return;
     await bpFetch(`/admin/bookings/${id}`, { method: "DELETE" });
@@ -309,7 +321,7 @@ export default function BookingEditScreen(){
   const service = data?.service || {};
   const agent = data?.agent || {};
 
-  async function createBooking(){
+  async function createBooking() {
     if (!newServiceId || !newAgentId || !newDate || !newTime) {
       setErr("Please select service, agent, date and time.");
       return;
@@ -335,6 +347,7 @@ export default function BookingEditScreen(){
       });
       const bookingId = Number(res?.data?.booking_id || 0);
       if (!bookingId) throw new Error("Booking was created but no booking_id was returned.");
+      queueAdminToast("Booking created.");
       window.location.href = `admin.php?page=pointlybooking_bookings_edit&id=${bookingId}`;
     } catch (e) {
       setErr(e?.message || "Create booking failed");
@@ -361,6 +374,7 @@ export default function BookingEditScreen(){
           </div>
         </div>
 
+        {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
         {err ? <div className="bp-error">{err}</div> : null}
 
         <div className="bp-be-grid">
@@ -457,15 +471,16 @@ export default function BookingEditScreen(){
           <div className="bp-muted">Edit booking details</div>
         </div>
         <div className="bp-head-actions">
-          <button className="bp-top-btn" onClick={() => window.location.href = "admin.php?page=pointlybooking_bookings"}>
+          <button className="bp-top-btn" onClick={() => (window.location.href = "admin.php?page=pointlybooking_bookings")}>
             Back to Bookings
           </button>
           <button className="bp-btn bp-btn-danger" onClick={handleDelete}>Delete</button>
         </div>
       </div>
 
+      {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
       {err ? <div className="bp-error">{err}</div> : null}
-      {loading ? <div className="bp-muted">Loading...</div> : null}
+      {loading ? <div className="bp-state-card">Loading booking details...</div> : null}
 
       {!loading && data ? (
         <div className="bp-be-grid">
@@ -491,10 +506,10 @@ export default function BookingEditScreen(){
                 <select
                   className="bp-input"
                   value={summary.agent_id || 0}
-                  onChange={(e)=>setSummary((s)=>({ ...s, agent_id: Number(e.target.value || 0) }))}
+                  onChange={(e) => setSummary((s) => ({ ...s, agent_id: Number(e.target.value || 0) }))}
                 >
                   <option value={0}>{agent.name || booking.agent_name || "Unassigned"}</option>
-                  {agentsList.map((a)=>(
+                  {agentsList.map((a) => (
                     <option key={a.id} value={a.id}>{a.name || `Agent #${a.id}`}</option>
                   ))}
                 </select>
@@ -505,7 +520,7 @@ export default function BookingEditScreen(){
                 <input
                   className="bp-input"
                   value={summary.customer_name}
-                  onChange={(e)=>setSummary((s)=>({ ...s, customer_name: e.target.value }))}
+                  onChange={(e) => setSummary((s) => ({ ...s, customer_name: e.target.value }))}
                   placeholder="Customer name"
                 />
               </div>
@@ -515,7 +530,7 @@ export default function BookingEditScreen(){
                   className="bp-input"
                   type="email"
                   value={summary.customer_email}
-                  onChange={(e)=>setSummary((s)=>({ ...s, customer_email: e.target.value }))}
+                  onChange={(e) => setSummary((s) => ({ ...s, customer_email: e.target.value }))}
                   placeholder="Email"
                 />
               </div>
@@ -524,14 +539,13 @@ export default function BookingEditScreen(){
                 <input
                   className="bp-input"
                   value={summary.customer_phone}
-                  onChange={(e)=>setSummary((s)=>({ ...s, customer_phone: e.target.value }))}
+                  onChange={(e) => setSummary((s) => ({ ...s, customer_phone: e.target.value }))}
                   placeholder="Phone"
                 />
               </div>
             </div>
 
             <div className="bp-form-actions">
-              {summaryMsg ? <div className="bp-muted">{summaryMsg}</div> : null}
               <button className="bp-btn bp-btn-primary" onClick={saveSummary} disabled={summarySaving}>
                 {summarySaving ? "Saving..." : "Save Summary"}
               </button>
@@ -543,13 +557,13 @@ export default function BookingEditScreen(){
             <div className="bp-status-row">
               <div className={`bp-badge ${status}`}>{status}</div>
               <div className="bp-status-controls">
-                <select className="bp-input" value={status} onChange={(e)=>setStatus(e.target.value)}>
+                <select className="bp-input" value={status} onChange={(e) => setStatus(e.target.value)}>
                   <option value="pending">pending</option>
                   <option value="confirmed">confirmed</option>
                   <option value="cancelled">cancelled</option>
                   <option value="completed">completed</option>
                 </select>
-                <button className="bp-btn bp-btn-primary" disabled={saving} onClick={()=>save({ status })}>
+                <button className="bp-btn bp-btn-primary" disabled={saving} onClick={() => save({ status }, "Status saved.")}>
                   {saving ? "Saving..." : "Save Status"}
                 </button>
               </div>
@@ -559,15 +573,14 @@ export default function BookingEditScreen(){
           <div className="bp-card bp-be-card">
             <div className="bp-section-title">Reschedule</div>
             {rsErr ? <div className="bp-error" style={{ marginBottom: 8 }}>{rsErr}</div> : null}
-            {rsOk ? <div className="bp-alert" style={{ marginBottom: 8 }}>{rsOk}</div> : null}
             <div className="bp-form-grid">
               <div className="bp-form-row">
                 <label className="bp-label">Date</label>
-                <input className="bp-input" type="date" value={rsDate} onChange={(e)=>setRsDate(e.target.value)} />
+                <input className="bp-input" type="date" value={rsDate} onChange={(e) => setRsDate(e.target.value)} />
               </div>
               <div className="bp-form-row">
                 <label className="bp-label">Time</label>
-                <select className="bp-input" value={rsTime} onChange={(e)=>setRsTime(e.target.value)} disabled={rsLoading || !rsSlots.length}>
+                <select className="bp-input" value={rsTime} onChange={(e) => setRsTime(e.target.value)} disabled={rsLoading || !rsSlots.length}>
                   {!rsSlots.length ? <option value="">No available times</option> : null}
                   {rsSlots.map((t) => (
                     <option key={t} value={t}>{t}</option>
@@ -577,7 +590,7 @@ export default function BookingEditScreen(){
             </div>
             <div className="bp-form-actions">
               <div className="bp-muted">
-                {rsLoading ? "Loading available times..." : (rsSlots.length ? `${rsSlots.length} slots available` : "No slots")}
+                {rsLoading ? "Loading available times..." : rsSlots.length ? `${rsSlots.length} slots available` : "No slots"}
               </div>
               <button className="bp-btn bp-btn-primary" onClick={saveReschedule} disabled={rsSaving || rsLoading || !rsSlots.length}>
                 {rsSaving ? "Saving..." : "Save"}
@@ -589,13 +602,13 @@ export default function BookingEditScreen(){
             <div className="bp-section-title">Admin notes</div>
             <textarea
               value={adminNotes}
-              onChange={(e)=>setAdminNotes(e.target.value)}
+              onChange={(e) => setAdminNotes(e.target.value)}
               rows={6}
               className="bp-textarea"
               placeholder="Internal notes..."
             />
             <div className="bp-form-actions">
-              <button className="bp-btn bp-btn-primary" disabled={saving} onClick={()=>save({ admin_notes: adminNotes })}>
+              <button className="bp-btn bp-btn-primary" disabled={saving} onClick={() => save({ admin_notes: adminNotes }, "Notes saved.")}>
                 {saving ? "Saving..." : "Save notes"}
               </button>
             </div>
@@ -606,7 +619,7 @@ export default function BookingEditScreen(){
   );
 }
 
-function normalizeBookingResponse(res){
+function normalizeBookingResponse(res) {
   if (!res) return res;
   if (res?.data?.booking) return res.data;
   if (res?.booking) return res;

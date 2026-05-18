@@ -1,54 +1,94 @@
-import React from 'react';
+import React, { useEffect, useId, useRef } from "react";
+import { acquireAdminOverlayLock, releaseAdminOverlayLock } from "./overlayLock";
+import { trapFocusWithin } from "../../shared/focusTrap";
 
-export function Drawer({ open, title, onClose, children, footer }) {
+function toDrawerWidth(width) {
+  if (typeof width === "number" && Number.isFinite(width) && width > 0) {
+    return `${width}px`;
+  }
+  if (typeof width === "string" && width.trim() !== "") {
+    return width.trim();
+  }
+  return "520px";
+}
+
+export function Drawer({
+  open,
+  title,
+  subtitle = "",
+  onClose,
+  children,
+  footer,
+  width = "520px",
+  initialFocusRef = null,
+  headerActions = null,
+}) {
+  const titleId = useId();
+  const panelRef = useRef(null);
+  const closeRef = useRef(null);
+  const restoreFocusRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    acquireAdminOverlayLock();
+
+    const focusTarget = initialFocusRef?.current || closeRef.current || panelRef.current;
+    const frame = window.requestAnimationFrame(() => {
+      focusTarget?.focus?.();
+    });
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onClose?.();
+        return;
+      }
+
+      trapFocusWithin(event, panelRef.current, closeRef.current);
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      releaseAdminOverlayLock();
+      document.removeEventListener("keydown", handleKeyDown);
+      window.cancelAnimationFrame(frame);
+      restoreFocusRef.current?.focus?.();
+    };
+  }, [open, onClose, initialFocusRef]);
+
   if (!open) return null;
+
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 999999 }}>
-      <div
-        onClick={onClose}
-        style={{ position: 'absolute', inset: 0, background: 'rgba(15,23,42,.40)' }}
-      />
-      <div
-        style={{
-          position: 'absolute',
-          right: 0,
-          top: 0,
-          height: '100%',
-          width: 'min(520px, 92vw)',
-          background: '#fff',
-          boxShadow: '-10px 0 30px rgba(0,0,0,.10)',
-          display: 'flex',
-          flexDirection: 'column',
-        }}
+    <div className="bp-ui-drawer-root">
+      <div className="bp-ui-drawer-backdrop" onMouseDown={onClose} aria-hidden="true" />
+      <section
+        ref={panelRef}
+        className="bp-ui-drawer-panel"
+        style={{ "--bp-drawer-width": toDrawerWidth(width) }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        onMouseDown={(event) => event.stopPropagation()}
       >
-        <div
-          style={{
-            padding: 14,
-            borderBottom: '1px solid #eef2f7',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <div style={{ fontWeight: 950 }}>{title}</div>
-          <button onClick={onClose} style={iconBtn}>
-            x
-          </button>
+        <div className="bp-ui-drawer-header">
+          <div className="bp-ui-drawer-headings">
+            <div id={titleId} className="bp-ui-drawer-title">{title}</div>
+            {subtitle ? <div className="bp-ui-drawer-subtitle">{subtitle}</div> : null}
+          </div>
+          <div className="bp-ui-drawer-controls">
+            {headerActions}
+            <button ref={closeRef} type="button" className="bp-ui-drawer-close" onClick={onClose} aria-label="Close">
+              x
+            </button>
+          </div>
         </div>
-        <div style={{ padding: 14, overflow: 'auto', flex: 1 }}>{children}</div>
-        {footer ? <div style={{ padding: 14, borderTop: '1px solid #eef2f7' }}>{footer}</div> : null}
-      </div>
+        <div className="bp-ui-drawer-body">{children}</div>
+        {footer ? <div className="bp-ui-drawer-footer">{footer}</div> : null}
+      </section>
     </div>
   );
 }
-
-const iconBtn = {
-  width: 32,
-  height: 32,
-  borderRadius: 10,
-  border: '1px solid #e5e7eb',
-  background: '#fff',
-  cursor: 'pointer',
-  fontWeight: 900,
-  fontSize: 18,
-};

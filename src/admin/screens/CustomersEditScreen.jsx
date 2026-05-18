@@ -202,7 +202,7 @@ export default function CustomersEditScreen() {
 
       {loading ? (
         <div className="bp-card bp-customer-edit__section">
-          <div className="bp-muted">Loading...</div>
+          <div className="bp-state-card">Loading customer details...</div>
         </div>
       ) : (
         <div className="bp-customer-edit__grid">
@@ -271,7 +271,7 @@ export default function CustomersEditScreen() {
               </div>
 
               {!fields.length ? (
-                <div className="bp-muted">No customer custom fields configured.</div>
+                <div className="bp-state-card bp-state-card--soft">No customer custom fields configured.</div>
               ) : (
                 <div className="bp-customer-edit__fields">
                   {filteredFields.map((f) => {
@@ -420,7 +420,7 @@ export default function CustomersEditScreen() {
                       </a>
                     ))}
                     {!bookings || bookings.length === 0 ? (
-                      <div className="bp-muted" style={{ padding: 10 }}>
+                      <div className="bp-state-card bp-state-card--inline">
                         No bookings yet.
                       </div>
                     ) : null}

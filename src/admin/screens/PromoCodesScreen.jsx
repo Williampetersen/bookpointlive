@@ -1,5 +1,7 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
+import { useAdminToast } from "../hooks/useAdminToast";
+import { Drawer } from "../ui/Drawer";
 
 function clamp(n, min, max) {
   const v = Number(n);
@@ -57,6 +59,16 @@ function genCode() {
   return out;
 }
 
+function formatUsageLimit(value) {
+  return value === null || value === undefined || value === "" ? "Unlimited" : String(value);
+}
+
+function statusToneClass(status) {
+  if (status === "active") return "bp-ff-pill--req";
+  if (status === "disabled") return "bp-ff-pill--off";
+  return "bp-ff-pill--muted";
+}
+
 async function copyText(text) {
   const v = String(text || "");
   try {
@@ -81,8 +93,8 @@ function PromoDrawer({ open, promo, onClose, onSaved, onDeleted }) {
   const [draft, setDraft] = useState(promo || null);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
-
   const [testTotal, setTestTotal] = useState(100);
+  const { showErrorToast, showSuccessToast } = useAdminToast();
 
   useEffect(() => {
     if (!promo) {
@@ -103,15 +115,12 @@ function PromoDrawer({ open, promo, onClose, onSaved, onDeleted }) {
   const isNew = !draft?.id;
   const type = draft?.type || "percent";
   const amount = Number(draft?.amount) || 0;
-
   const minTotal = draft?.min_total === null || draft?.min_total === undefined || draft?.min_total === ""
     ? null
     : Number(draft?.min_total) || 0;
-
   const maxUses = draft?.max_uses === null || draft?.max_uses === undefined || draft?.max_uses === ""
     ? null
     : Number(draft?.max_uses);
-
   const uses = Number(draft?.uses_count) || 0;
 
   const qualifies = minTotal === null ? true : (Number(testTotal) || 0) >= minTotal;
@@ -170,153 +179,168 @@ function PromoDrawer({ open, promo, onClose, onSaved, onDeleted }) {
     }
   };
 
-  return (
-    <div
-      className="bp-drawer-wrap"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose?.();
-      }}
-    >
-      <div className="bp-drawer" style={{ width: "min(980px, 100%)" }}>
-        <div className="bp-drawer-head">
-          <div>
-            <div className="bp-drawer-title">{isNew ? "New Promo Code" : (draft?.code || `Promo #${draft?.id}`)}</div>
-            <div className="bp-muted">Configure discount rules and usage.</div>
-          </div>
-          <button className="bp-btn" type="button" onClick={onClose}>Close</button>
-        </div>
-
-        <div style={{ padding: 14 }}>
-          {err ? <div className="bp-alert bp-alert-error" style={{ marginBottom: 12 }}>{err}</div> : null}
-
-          <div className="bp-card" style={{ marginBottom: 12 }}>
-            <div className="bp-section-title">Basics</div>
-
-            <div className="bp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 10 }}>
-              <div>
-                <label className="bp-label">Code</label>
-                <div style={{ display: "flex", gap: 10 }}>
-                  <input
-                    className="bp-input"
-                    value={draft?.code || ""}
-                    onChange={(e) => setDraft({ ...(draft || {}), code: e.target.value.toUpperCase() })}
-                    placeholder="WELCOME10"
-                  />
-                  <button className="bp-btn" type="button" onClick={() => setDraft({ ...(draft || {}), code: genCode() })}>Generate</button>
-                  <button className="bp-btn" type="button" onClick={async () => { await copyText(draft?.code || ""); }}>Copy</button>
-                </div>
-              </div>
-
-              <div>
-                <label className="bp-label">Status</label>
-                <select
-                  className="bp-input"
-                  value={String(draft?.is_active ?? 1)}
-                  onChange={(e) => setDraft({ ...(draft || {}), is_active: Number(e.target.value) })}
-                >
-                  <option value="1">Active</option>
-                  <option value="0">Disabled</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="bp-label">Discount type</label>
-                <select className="bp-input" value={draft?.type || "percent"} onChange={(e) => setDraft({ ...(draft || {}), type: e.target.value })}>
-                  <option value="percent">Percent</option>
-                  <option value="fixed">Fixed amount</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="bp-label">Amount</label>
-                <input
-                  className="bp-input"
-                  type="number"
-                  step="0.01"
-                  value={draft?.amount ?? 0}
-                  onChange={(e) => setDraft({ ...(draft || {}), amount: e.target.value })}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="bp-card" style={{ marginBottom: 12 }}>
-            <div className="bp-section-title">Rules</div>
-
-            <div className="bp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 10 }}>
-              <div>
-                <label className="bp-label">Starts at</label>
-                <input className="bp-input" type="datetime-local" value={draft?.starts_at || ""} onChange={(e) => setDraft({ ...(draft || {}), starts_at: e.target.value })} />
-                <div className="bp-muted" style={{ fontSize: 12, marginTop: 6 }}>Leave blank for immediate.</div>
-              </div>
-              <div>
-                <label className="bp-label">Ends at</label>
-                <input className="bp-input" type="datetime-local" value={draft?.ends_at || ""} onChange={(e) => setDraft({ ...(draft || {}), ends_at: e.target.value })} />
-                <div className="bp-muted" style={{ fontSize: 12, marginTop: 6 }}>Leave blank for no expiry.</div>
-              </div>
-              <div>
-                <label className="bp-label">Max uses</label>
-                <input
-                  className="bp-input"
-                  type="number"
-                  value={draft?.max_uses ?? ""}
-                  onChange={(e) => setDraft({ ...(draft || {}), max_uses: e.target.value === "" ? "" : clamp(e.target.value, 0, 100000) })}
-                  placeholder="Unlimited"
-                />
-              </div>
-              <div>
-                <label className="bp-label">Minimum total</label>
-                <input
-                  className="bp-input"
-                  type="number"
-                  step="0.01"
-                  value={draft?.min_total ?? ""}
-                  onChange={(e) => setDraft({ ...(draft || {}), min_total: e.target.value === "" ? "" : e.target.value })}
-                  placeholder="0.00"
-                />
-              </div>
-            </div>
-
-            {!isNew ? (
-              <div className="bp-muted" style={{ marginTop: 10 }}>
-                Uses: <strong>{uses}</strong> {maxUses !== null ? ` / ${maxUses}` : " / ∞"}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="bp-card" style={{ marginBottom: 12 }}>
-            <div className="bp-section-title">Test Promo</div>
-            <div className="bp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginTop: 10 }}>
-              <div>
-                <label className="bp-label">Order total</label>
-                <input className="bp-input" type="number" step="0.01" value={testTotal} onChange={(e) => setTestTotal(e.target.value)} />
-              </div>
-              <div>
-                <label className="bp-label">Result</label>
-                <div className="bp-card-lite" style={{ padding: 12, borderRadius: 14 }}>
-                  <div className="bp-muted" style={{ fontSize: 12 }}>Qualifies: <strong>{qualifies ? "Yes" : "No"}</strong></div>
-                  <div style={{ marginTop: 6, fontWeight: 900 }}>
-                    Discount: {type === "percent" ? `${amount}%` : fmtMoney(amount)}
-                    {" "}
-                    -> {fmtMoney(appliedDiscount)}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", flexWrap: "wrap" }}>
-            {!isNew ? (
-              <button className="bp-btn bp-btn-danger" type="button" onClick={del} disabled={saving}>Delete</button>
-            ) : null}
-            <button className="bp-btn" type="button" onClick={onClose} disabled={saving}>Cancel</button>
-            <button className="bp-btn bp-btn-primary" type="button" onClick={save} disabled={saving}>
-              {saving ? "Saving..." : "Save"}
-            </button>
-          </div>
-        </div>
+  const footer = (
+    <div className="bp-promo-drawer__footer">
+      <div className="bp-promo-drawer__footerLead">
+        {!isNew ? (
+          <button className="bp-btn bp-btn-danger" type="button" onClick={del} disabled={saving}>Delete</button>
+        ) : null}
+      </div>
+      <div className="bp-promo-drawer__footerActions">
+        <button className="bp-btn" type="button" onClick={onClose} disabled={saving}>Cancel</button>
+        <button className="bp-btn bp-btn-primary" type="button" onClick={save} disabled={saving}>
+          {saving ? "Saving..." : "Save"}
+        </button>
       </div>
     </div>
+  );
+
+  return (
+    <Drawer
+      open={open}
+      title={isNew ? "New Promo Code" : (draft?.code || `Promo #${draft?.id}`)}
+      onClose={onClose}
+      width="980px"
+      footer={footer}
+    >
+      <div className="bp-promo-drawer">
+        <p className="bp-promo-drawer__intro">
+          Configure discount value, availability windows, and order rules without changing how promo codes work.
+        </p>
+
+        {err ? <div className="bp-alert bp-alert-error bp-promo-drawer__alert">{err}</div> : null}
+
+        <section className="bp-card bp-promo-drawer__section">
+          <div className="bp-section-title">Basics</div>
+          <div className="bp-promo-drawer__grid">
+            <div className="bp-promo-drawer__field bp-promo-drawer__field--wide">
+              <label className="bp-label">Code</label>
+              <div className="bp-promo-drawer__codeRow">
+                <input
+                  className="bp-input"
+                  value={draft?.code || ""}
+                  onChange={(e) => setDraft({ ...(draft || {}), code: e.target.value.toUpperCase() })}
+                  placeholder="WELCOME10"
+                />
+                <button className="bp-btn" type="button" onClick={() => setDraft({ ...(draft || {}), code: genCode() })}>Generate</button>
+                <button
+                  className="bp-btn"
+                  type="button"
+                  onClick={async () => {
+                    const copied = await copyText(draft?.code || "");
+                    if (copied) {
+                      showSuccessToast("Code copied.");
+                    } else {
+                      showErrorToast("Copy failed.");
+                    }
+                  }}
+                >
+                  Copy
+                </button>
+              </div>
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Status</label>
+              <select
+                className="bp-input"
+                value={String(draft?.is_active ?? 1)}
+                onChange={(e) => setDraft({ ...(draft || {}), is_active: Number(e.target.value) })}
+              >
+                <option value="1">Active</option>
+                <option value="0">Disabled</option>
+              </select>
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Discount type</label>
+              <select className="bp-input" value={draft?.type || "percent"} onChange={(e) => setDraft({ ...(draft || {}), type: e.target.value })}>
+                <option value="percent">Percent</option>
+                <option value="fixed">Fixed amount</option>
+              </select>
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Amount</label>
+              <input
+                className="bp-input"
+                type="number"
+                step="0.01"
+                value={draft?.amount ?? 0}
+                onChange={(e) => setDraft({ ...(draft || {}), amount: e.target.value })}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="bp-card bp-promo-drawer__section">
+          <div className="bp-section-title">Rules</div>
+          <div className="bp-promo-drawer__grid">
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Starts at</label>
+              <input className="bp-input" type="datetime-local" value={draft?.starts_at || ""} onChange={(e) => setDraft({ ...(draft || {}), starts_at: e.target.value })} />
+              <div className="bp-promo-drawer__hint">Leave blank for immediate availability.</div>
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Ends at</label>
+              <input className="bp-input" type="datetime-local" value={draft?.ends_at || ""} onChange={(e) => setDraft({ ...(draft || {}), ends_at: e.target.value })} />
+              <div className="bp-promo-drawer__hint">Leave blank for no expiry.</div>
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Max uses</label>
+              <input
+                className="bp-input"
+                type="number"
+                value={draft?.max_uses ?? ""}
+                onChange={(e) => setDraft({ ...(draft || {}), max_uses: e.target.value === "" ? "" : clamp(e.target.value, 0, 100000) })}
+                placeholder="Unlimited"
+              />
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Minimum total</label>
+              <input
+                className="bp-input"
+                type="number"
+                step="0.01"
+                value={draft?.min_total ?? ""}
+                onChange={(e) => setDraft({ ...(draft || {}), min_total: e.target.value === "" ? "" : e.target.value })}
+                placeholder="0.00"
+              />
+            </div>
+          </div>
+
+          {!isNew ? (
+            <div className="bp-promo-drawer__usage">
+              Uses: <strong>{uses}</strong> / <strong>{formatUsageLimit(maxUses)}</strong>
+            </div>
+          ) : null}
+        </section>
+
+        <section className="bp-card bp-promo-drawer__section">
+          <div className="bp-section-title">Test Promo</div>
+          <div className="bp-promo-drawer__grid">
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Order total</label>
+              <input className="bp-input" type="number" step="0.01" value={testTotal} onChange={(e) => setTestTotal(e.target.value)} />
+            </div>
+
+            <div className="bp-promo-drawer__field">
+              <label className="bp-label">Result</label>
+              <div className="bp-promo-drawer__resultCard">
+                <div className="bp-promo-drawer__resultMeta">Qualifies</div>
+                <div className="bp-promo-drawer__resultValue">{qualifies ? "Yes" : "No"}</div>
+                <div className="bp-muted">
+                  Discount: {type === "percent" ? `${amount}%` : fmtMoney(amount)} {"->"} {fmtMoney(appliedDiscount)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </Drawer>
   );
 }
 
@@ -324,7 +348,6 @@ export default function PromoCodesScreen() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
-  const [toast, setToast] = useState("");
 
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("all");
@@ -333,13 +356,7 @@ export default function PromoCodesScreen() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [busyId, setBusyId] = useState(null);
-
-  const toastTimer = useRef(null);
-  const showToast = (msg) => {
-    setToast(msg);
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(""), 2500);
-  };
+  const { showErrorToast, showSuccessToast } = useAdminToast();
 
   async function load() {
     setLoading(true);
@@ -423,12 +440,12 @@ export default function PromoCodesScreen() {
       else list.unshift(saved);
       return list;
     });
-    showToast("Saved.");
+    showSuccessToast("Promo code saved.");
   };
 
   const onDeleted = (id) => {
     setRows((prev) => (prev || []).filter((r) => Number(r.id) !== Number(id)));
-    showToast("Deleted.");
+    showSuccessToast("Promo code deleted.");
   };
 
   async function duplicate(row) {
@@ -438,7 +455,7 @@ export default function PromoCodesScreen() {
       const resp = await bpFetch(`/admin/promo-codes/${row.id}/duplicate`, { method: "POST", body: {} });
       if (resp?.data) {
         setRows((prev) => [resp.data, ...(prev || [])]);
-        showToast("Duplicated.");
+        showSuccessToast("Promo code duplicated.");
       }
     } catch (e) {
       setErr(e.message || "Duplicate failed");
@@ -456,7 +473,7 @@ export default function PromoCodesScreen() {
       if (resp?.data) {
         setRows((prev) => prev.map((r) => (r.id === row.id ? resp.data : r)));
       }
-      showToast(next ? "Enabled." : "Disabled.");
+      showSuccessToast(next ? "Promo code enabled." : "Promo code disabled.");
     } catch (e) {
       setErr(e.message || "Update failed");
     } finally {
@@ -471,7 +488,7 @@ export default function PromoCodesScreen() {
     try {
       await bpFetch(`/admin/promo-codes/${row.id}`, { method: "DELETE" });
       setRows((prev) => prev.filter((r) => r.id !== row.id));
-      showToast("Deleted.");
+      showSuccessToast("Promo code deleted.");
     } catch (e) {
       setErr(e.message || "Delete failed");
     } finally {
@@ -480,13 +497,11 @@ export default function PromoCodesScreen() {
   }
 
   return (
-    <div className="bp-content">
-      {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
-
+    <div className="bp-content bp-promo-screen">
       <div className="bp-page-head">
         <div>
           <div className="bp-h1">Promo Codes</div>
-          <div className="bp-muted">Create discounts and track usage.</div>
+          <div className="bp-muted">Create discounts, review availability, and track redemptions.</div>
         </div>
         <div className="bp-head-actions">
           <button className="bp-btn" type="button" onClick={load} disabled={loading}>Refresh</button>
@@ -496,19 +511,40 @@ export default function PromoCodesScreen() {
 
       {err ? <div className="bp-alert bp-alert-error">{err}</div> : null}
 
-      <div className="bp-card" style={{ padding: 14, marginBottom: 14 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
-          <div className="bp-card-lite" style={{ padding: 12 }}><div className="bp-muted" style={{ fontSize: 12 }}>Active</div><div style={{ fontWeight: 950, fontSize: 16 }}>{kpis.active}</div></div>
-          <div className="bp-card-lite" style={{ padding: 12 }}><div className="bp-muted" style={{ fontSize: 12 }}>Scheduled</div><div style={{ fontWeight: 950, fontSize: 16 }}>{kpis.scheduled}</div></div>
-          <div className="bp-card-lite" style={{ padding: 12 }}><div className="bp-muted" style={{ fontSize: 12 }}>Expired</div><div style={{ fontWeight: 950, fontSize: 16 }}>{kpis.expired}</div></div>
-          <div className="bp-card-lite" style={{ padding: 12 }}><div className="bp-muted" style={{ fontSize: 12 }}>Disabled</div><div style={{ fontWeight: 950, fontSize: 16 }}>{kpis.disabled}</div></div>
-          <div className="bp-card-lite" style={{ padding: 12 }}><div className="bp-muted" style={{ fontSize: 12 }}>Total uses</div><div style={{ fontWeight: 950, fontSize: 16 }}>{kpis.uses}</div></div>
+      <div className="bp-card bp-promo-kpis">
+        <div className="bp-promo-kpis__grid">
+          <div className="bp-card-lite bp-promo-kpi">
+            <div className="bp-promo-kpi__label">Total codes</div>
+            <div className="bp-promo-kpi__value">{kpis.total}</div>
+          </div>
+          <div className="bp-card-lite bp-promo-kpi">
+            <div className="bp-promo-kpi__label">Active</div>
+            <div className="bp-promo-kpi__value">{kpis.active}</div>
+          </div>
+          <div className="bp-card-lite bp-promo-kpi">
+            <div className="bp-promo-kpi__label">Scheduled</div>
+            <div className="bp-promo-kpi__value">{kpis.scheduled}</div>
+          </div>
+          <div className="bp-card-lite bp-promo-kpi">
+            <div className="bp-promo-kpi__label">Expired</div>
+            <div className="bp-promo-kpi__value">{kpis.expired}</div>
+          </div>
+          <div className="bp-card-lite bp-promo-kpi">
+            <div className="bp-promo-kpi__label">Disabled</div>
+            <div className="bp-promo-kpi__value">{kpis.disabled}</div>
+          </div>
+          <div className="bp-card-lite bp-promo-kpi">
+            <div className="bp-promo-kpi__label">Total uses</div>
+            <div className="bp-promo-kpi__value">{kpis.uses}</div>
+          </div>
         </div>
       </div>
 
-      <div className="bp-card" style={{ padding: 14, marginBottom: 14 }}>
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          <input className="bp-input" placeholder="Search code..." value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: "1 1 220px" }} />
+      <div className="bp-card bp-promo-toolbar">
+        <div className="bp-promo-toolbar__search">
+          <input className="bp-input" placeholder="Search code..." value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="bp-promo-toolbar__filters">
           <select className="bp-input" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="all">Status: All</option>
             <option value="active">Active</option>
@@ -521,60 +557,83 @@ export default function PromoCodesScreen() {
             <option value="percent">Percent</option>
             <option value="fixed">Fixed</option>
           </select>
-          <div className="bp-muted" style={{ marginLeft: "auto" }}>{loading ? "Loading..." : `${filtered.length} shown`}</div>
         </div>
+        <div className="bp-promo-toolbar__meta">{loading ? "Loading..." : `${filtered.length} shown`}</div>
       </div>
 
       {loading ? (
-        <div className="bp-card">Loading...</div>
+        <div className="bp-card bp-promo-state bp-state-card bp-state-card--inline">Loading promo codes...</div>
       ) : filtered.length === 0 ? (
-        <div className="bp-card">No promo codes found.</div>
+        <div className="bp-card bp-promo-state bp-state-card bp-state-card--inline">No promo codes found.</div>
       ) : (
-        <div className="bp-card" style={{ padding: 0, overflow: "hidden" }}>
-          <div style={{ padding: 12, borderBottom: "1px solid rgba(15,23,42,.06)", display: "flex", gap: 12, fontSize: 12, fontWeight: 900, color: "#64748b" }}>
-            <div style={{ flex: "0 0 190px" }}>Code</div>
-            <div style={{ flex: "0 0 120px" }}>Discount</div>
-            <div style={{ flex: "0 0 120px" }}>Status</div>
-            <div style={{ flex: "1 1 220px" }}>Rules</div>
-            <div style={{ flex: "0 0 110px", textAlign: "right" }}>Usage</div>
-            <div style={{ flex: "0 0 280px", textAlign: "right" }}>Actions</div>
-          </div>
-
+        <div className="bp-promo-list">
           {filtered.map((r) => {
             const s = statusFor(r);
             const discount = (r.type || "percent") === "percent" ? `${Number(r.amount) || 0}%` : fmtMoney(r.amount);
-            const usage = `${Number(r.uses_count) || 0} / ${r.max_uses === null || r.max_uses === undefined ? "∞" : r.max_uses}`;
+            const usage = `${Number(r.uses_count) || 0} / ${formatUsageLimit(r.max_uses)}`;
             const rules = [
-              r.min_total !== null && r.min_total !== undefined ? `Min: ${fmtMoney(r.min_total)}` : null,
-              r.starts_at ? `From: ${r.starts_at}` : null,
-              r.ends_at ? `To: ${r.ends_at}` : null,
-            ].filter(Boolean).join(" - ") || "-";
+              r.min_total !== null && r.min_total !== undefined ? `Min total ${fmtMoney(r.min_total)}` : null,
+              r.starts_at ? `Starts ${r.starts_at}` : null,
+              r.ends_at ? `Ends ${r.ends_at}` : null,
+            ].filter(Boolean).join(" • ") || "No extra rules";
+            const isBusy = busyId === r.id;
 
             return (
-              <div key={r.id} style={{ display: "flex", gap: 12, alignItems: "center", padding: 12, borderTop: "1px solid rgba(15,23,42,.06)", flexWrap: "wrap" }}>
-                <div style={{ flex: "0 0 190px", minWidth: 0, display: "flex", gap: 8, alignItems: "center" }}>
-                  <code style={{ fontWeight: 900, background: "#f1f5f9", padding: "6px 10px", borderRadius: 10, overflow: "hidden", textOverflow: "ellipsis" }}>{r.code}</code>
-                  <button className="bp-btn-sm" type="button" onClick={async () => { await copyText(r.code); showToast("Copied."); }}>Copy</button>
+              <article key={r.id} className="bp-card bp-promo-row">
+                <div className="bp-promo-row__top">
+                  <div className="bp-promo-row__codeWrap">
+                    <code className="bp-promo-row__code">{r.code}</code>
+                    <button
+                      className="bp-btn-sm"
+                      type="button"
+                      onClick={async () => {
+                        const copied = await copyText(r.code);
+                        if (copied) {
+                          showSuccessToast("Code copied.");
+                        } else {
+                          showErrorToast("Copy failed.");
+                        }
+                      }}
+                    >
+                      Copy
+                    </button>
+                  </div>
+                  <span className={`bp-ff-pill bp-promo-row__status ${statusToneClass(s)}`}>{s}</span>
                 </div>
-                <div style={{ flex: "0 0 120px", fontWeight: 900 }}>{discount}</div>
-                <div style={{ flex: "0 0 120px" }}>
-                  <span className={`bp-ff-pill ${s === "active" ? "bp-ff-pill--req" : s === "disabled" ? "bp-ff-pill--off" : "bp-ff-pill--muted"}`}>
-                    {s}
-                  </span>
+
+                <div className="bp-promo-row__grid">
+                  <div className="bp-promo-row__field">
+                    <div className="bp-promo-row__fieldLabel">Discount</div>
+                    <div className="bp-promo-row__fieldValue">{discount}</div>
+                  </div>
+
+                  <div className="bp-promo-row__field">
+                    <div className="bp-promo-row__fieldLabel">Usage</div>
+                    <div className="bp-promo-row__fieldValue">{usage}</div>
+                  </div>
+
+                  <div className="bp-promo-row__field">
+                    <div className="bp-promo-row__fieldLabel">Type</div>
+                    <div className="bp-promo-row__fieldValue">{r.type === "fixed" ? "Fixed amount" : "Percent"}</div>
+                  </div>
+
+                  <div className="bp-promo-row__field bp-promo-row__field--wide">
+                    <div className="bp-promo-row__fieldLabel">Rules</div>
+                    <div className="bp-promo-row__fieldValue bp-promo-row__fieldValue--muted">{rules}</div>
+                  </div>
                 </div>
-                <div style={{ flex: "1 1 220px" }} className="bp-muted">{rules}</div>
-                <div style={{ flex: "0 0 110px", textAlign: "right", fontWeight: 900 }}>{usage}</div>
-                <div style={{ flex: "0 0 280px", textAlign: "right", display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+
+                <div className="bp-promo-row__actions">
                   <button className="bp-btn-sm" type="button" onClick={() => openEdit(r)}>Edit</button>
-                  <button className="bp-btn-sm" type="button" disabled={busyId === r.id} onClick={() => duplicate(r)}>
-                    {busyId === r.id ? "..." : "Duplicate"}
+                  <button className="bp-btn-sm" type="button" disabled={isBusy} onClick={() => duplicate(r)}>
+                    {isBusy ? "..." : "Duplicate"}
                   </button>
-                  <button className={`bp-btn-sm ${r.is_active ? "" : "bp-btn-danger"}`} type="button" disabled={busyId === r.id} onClick={() => toggleActive(r)}>
+                  <button className={`bp-btn-sm ${r.is_active ? "" : "bp-btn-danger"}`} type="button" disabled={isBusy} onClick={() => toggleActive(r)}>
                     {r.is_active ? "Disable" : "Enable"}
                   </button>
-                  <button className="bp-btn-sm bp-btn-danger" type="button" disabled={busyId === r.id} onClick={() => delRow(r)}>Delete</button>
+                  <button className="bp-btn-sm bp-btn-danger" type="button" disabled={isBusy} onClick={() => delRow(r)}>Delete</button>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

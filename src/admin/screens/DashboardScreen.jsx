@@ -39,6 +39,39 @@ function presetToRange(preset) {
   return { from: toYMD(addDays(today, -6)), to: toYMD(today), label: "Last 7 days" };
 }
 
+const STEP_LABELS = {
+  location: "Location",
+  category: "Category",
+  service: "Service",
+  extras: "Extras",
+  agent: "Agent",
+  datetime: "Date & Time",
+  customer: "Customer",
+  review: "Review",
+  payment: "Payment",
+  confirmation: "Confirmation",
+};
+
+const PAYMENT_LABELS = {
+  cash: "Pay at location",
+  free: "Free booking",
+  woocommerce: "WooCommerce",
+  stripe: "Stripe",
+  paypal: "PayPal",
+};
+
+function formatRelativeStamp(timestamp) {
+  const ts = Number(timestamp || 0);
+  if (!ts) return "recently";
+  const diffMinutes = Math.max(0, Math.round((Date.now() - (ts * 1000)) / 60000));
+  if (diffMinutes < 2) return "just now";
+  if (diffMinutes < 60) return `${diffMinutes} min ago`;
+  const diffHours = Math.round(diffMinutes / 60);
+  if (diffHours < 24) return `${diffHours}h ago`;
+  const diffDays = Math.round(diffHours / 24);
+  return `${diffDays}d ago`;
+}
+
 export default function DashboardScreen() {
   const popRef = useRef(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +91,20 @@ export default function DashboardScreen() {
     kpi: { bookings_today: 0, upcoming_7d: 0, pending: 0, services: 0, agents: 0 },
     recent: [],
     chart7: [],
+    funnel: {
+      sessions_started: 0,
+      modal_closed: 0,
+      booking_submitted: 0,
+      booking_confirmed: 0,
+      resume_restored: 0,
+      draft_discarded: 0,
+      abandoned_captured: 0,
+      conversion_rate: 0,
+      resume_recovery_rate: 0,
+      steps: [],
+      payment_methods: {},
+      recent_abandoned: [],
+    },
   });
 
   const rangeLabel = useMemo(() => {
@@ -117,6 +164,27 @@ export default function DashboardScreen() {
   const chartArea = chartPoints.length
     ? `${chartPath} L${chartRight},${chartMaxY} L${chartLeft},${chartMaxY} Z`
     : "";
+  const funnel = data.funnel || {
+    sessions_started: 0,
+    modal_closed: 0,
+    booking_submitted: 0,
+    booking_confirmed: 0,
+    resume_restored: 0,
+    draft_discarded: 0,
+    abandoned_captured: 0,
+    conversion_rate: 0,
+    resume_recovery_rate: 0,
+    steps: [],
+    payment_methods: {},
+    recent_abandoned: [],
+  };
+  const topDropOffSteps = [...(funnel.steps || [])]
+    .filter((item) => Number(item.views || 0) > 0)
+    .sort((a, b) => Number(b.drop_off || 0) - Number(a.drop_off || 0))
+    .slice(0, 5);
+  const paymentMethodRows = Object.entries(funnel.payment_methods || {});
+  const funnelKpiGridTemplate = isMobile ? "repeat(2, minmax(0, 1fr))" : "repeat(4, minmax(0, 1fr))";
+  const funnelStepGridTemplate = isMobile ? "1fr repeat(3, minmax(0, 52px))" : "1.2fr repeat(3, minmax(0, .7fr))";
 
   const showLabel = (idx) => !isMobile || idx % 2 === 0;
 
@@ -334,7 +402,7 @@ export default function DashboardScreen() {
               {loading ? (
                 <div className="bp-skel bp-skel-chart" />
               ) : chart.length === 0 ? (
-                <div className="bp-muted">No chart data yet.</div>
+                <div className="bp-state-card bp-state-card--soft">No chart data yet.</div>
               ) : (
                 <svg className="bp-chart-svg" viewBox={`0 0 ${chartWidth} ${chartHeight}`} role="img" aria-label="Weekly performance chart">
                   <defs>
@@ -374,9 +442,11 @@ export default function DashboardScreen() {
             <div className="bp-card bp-quick-card">
               <div className="bp-card-label">Quick Actions</div>
               <div className="bp-quick-actions">
+                <a className="bp-quick-link" href="admin.php?page=pointlybooking_how_to_use">Open setup guide</a>
+                <a className="bp-quick-link" href="admin.php?page=pointlybooking_design_form">Customize booking wizard</a>
                 <a className="bp-quick-link" href="admin.php?page=pointlybooking_bookings">Manage bookings</a>
                 <a className="bp-quick-link" href="admin.php?page=pointlybooking_calendar">Open calendar</a>
-                <a className="bp-quick-link" href="admin.php?page=pointlybooking_form_fields">Edit form fields</a>
+                <a className="bp-quick-link" href="admin.php?page=pointlybooking_settings&tab=form_fields">Edit form fields</a>
                 <a className="bp-quick-link" href="admin.php?page=pointlybooking_settings">Settings</a>
               </div>
             </div>
@@ -397,6 +467,123 @@ export default function DashboardScreen() {
                   <div className="bp-summary-label">Agents</div>
                 </div>
               </div>
+            </div>
+          </aside>
+        </div>
+
+        <div className="bp-dashboard__grid" style={{ marginTop: 14 }}>
+          <section className="bp-card" style={{ padding: 16 }}>
+            <div className="bp-card-label" style={{ marginBottom: 10 }}>Booking Funnel (30 days)</div>
+
+            <div style={{ display: "grid", gridTemplateColumns: funnelKpiGridTemplate, gap: 12 }}>
+              <div className="bp-kpi-tile">
+                <div className="bp-kpi-top">
+                  <div className="bp-kpi-value">{loading ? "..." : funnel.sessions_started}</div>
+                </div>
+                <div className="bp-kpi-label">Sessions started</div>
+              </div>
+              <div className="bp-kpi-tile">
+                <div className="bp-kpi-top">
+                  <div className="bp-kpi-value">{loading ? "..." : funnel.booking_submitted}</div>
+                </div>
+                <div className="bp-kpi-label">Bookings submitted</div>
+              </div>
+              <div className="bp-kpi-tile">
+                <div className="bp-kpi-top">
+                  <div className="bp-kpi-value">{loading ? "..." : `${Number(funnel.conversion_rate || 0).toFixed(1)}%`}</div>
+                </div>
+                <div className="bp-kpi-label">Submission rate</div>
+              </div>
+              <div className="bp-kpi-tile">
+                <div className="bp-kpi-top">
+                  <div className="bp-kpi-value">{loading ? "..." : `${Number(funnel.resume_recovery_rate || 0).toFixed(1)}%`}</div>
+                </div>
+                <div className="bp-kpi-label">Resume recovery rate</div>
+              </div>
+            </div>
+
+            <div style={{ marginTop: 16, display: "grid", gap: 10 }}>
+              <div style={{ display: "grid", gridTemplateColumns: funnelStepGridTemplate, gap: 12, padding: "0 4px", color: "#64748b", fontSize: 11, fontWeight: 800, textTransform: "uppercase", letterSpacing: ".04em" }}>
+                <div>Step</div>
+                <div>Views</div>
+                <div>Completed</div>
+                <div>Drop-off</div>
+              </div>
+
+              {loading ? (
+                <div className="bp-state-card bp-state-card--soft" style={{ margin: 0 }}>Loading funnel data...</div>
+              ) : topDropOffSteps.length === 0 ? (
+                <div className="bp-state-card bp-state-card--soft" style={{ margin: 0 }}>No funnel activity recorded yet.</div>
+              ) : topDropOffSteps.map((item) => (
+                <div
+                  key={item.key}
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: funnelStepGridTemplate,
+                    gap: 12,
+                    padding: "12px 14px",
+                    borderRadius: 14,
+                    border: "1px solid rgba(15,23,42,.08)",
+                    background: "#fff",
+                    alignItems: "center",
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 800, color: "#0f172a" }}>{STEP_LABELS[item.key] || item.key}</div>
+                    <div className="bp-muted" style={{ marginTop: 4 }}>Backs: {item.backs || 0}</div>
+                  </div>
+                  <div style={{ fontWeight: 700 }}>{item.views || 0}</div>
+                  <div style={{ fontWeight: 700 }}>{item.completed || 0}</div>
+                  <div style={{ fontWeight: 800, color: Number(item.drop_off || 0) > 0 ? "#b45309" : "#16a34a" }}>{item.drop_off || 0}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <aside className="bp-dashboard__side">
+            <div className="bp-card" style={{ padding: 16 }}>
+              <div className="bp-card-label" style={{ marginBottom: 10 }}>Payment Method Interest</div>
+              {loading ? (
+                <div className="bp-state-card bp-state-card--soft" style={{ margin: 0 }}>Loading payment mix...</div>
+              ) : paymentMethodRows.length === 0 ? (
+                <div className="bp-state-card bp-state-card--soft" style={{ margin: 0 }}>No payment selections yet.</div>
+              ) : (
+                <div style={{ display: "grid", gap: 8 }}>
+                  {paymentMethodRows.map(([method, count]) => (
+                    <div key={method} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 12px", borderRadius: 12, border: "1px solid rgba(15,23,42,.08)", background: "#fff" }}>
+                      <span style={{ fontWeight: 700 }}>{PAYMENT_LABELS[method] || method}</span>
+                      <span style={{ fontWeight: 800 }}>{count}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bp-card" style={{ padding: 16 }}>
+              <div className="bp-card-label" style={{ marginBottom: 10 }}>Recoverable Leads</div>
+              {loading ? (
+                <div className="bp-state-card bp-state-card--soft" style={{ margin: 0 }}>Loading abandoned drafts...</div>
+              ) : !(funnel.recent_abandoned || []).length ? (
+                <div className="bp-state-card bp-state-card--soft" style={{ margin: 0 }}>No abandoned leads captured yet.</div>
+              ) : (
+                <div style={{ display: "grid", gap: 10 }}>
+                  {(funnel.recent_abandoned || []).map((entry, index) => (
+                    <div key={`${entry.token || "lead"}-${index}`} style={{ padding: "12px 14px", borderRadius: 14, border: "1px solid rgba(15,23,42,.08)", background: "#fff" }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                        <div style={{ fontWeight: 800, color: "#0f172a" }}>{entry.service_name || "Booking draft"}</div>
+                        <div className="bp-muted">{formatRelativeStamp(entry.captured_at_ts)}</div>
+                      </div>
+                      <div style={{ marginTop: 6, fontSize: 13, color: "#475569" }}>{entry.customer_email || "No email captured"}</div>
+                      <div style={{ marginTop: 6, fontSize: 12, color: "#64748b" }}>
+                        Stage: {STEP_LABELS[entry.abandonment_stage] || entry.abandonment_stage || "Unknown"}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <a href="admin.php?page=pointlybooking_notifications" className="bp-quick-link" style={{ marginTop: 12 }}>
+                Open recovery workflows
+              </a>
             </div>
           </aside>
         </div>
@@ -427,7 +614,7 @@ export default function DashboardScreen() {
             ))}
 
             {(!data.recent || data.recent.length === 0) && (
-              <div className="bp-muted" style={{ padding: 10 }}>No bookings yet.</div>
+              <div className="bp-state-card bp-state-card--inline">No bookings yet.</div>
             )}
             </div>
           </div>

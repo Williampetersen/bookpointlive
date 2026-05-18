@@ -321,7 +321,7 @@ export default function LocationsEditScreen() {
         {error ? <div className="bp-error">{error}</div> : null}
 
         {loading ? (
-          <div className="bp-card">Loading...</div>
+          <div className="bp-state-card">Loading location details...</div>
         ) : (
           <div className="bp-location-edit__grid">
             <section className="bp-location-edit__main">
@@ -409,9 +409,7 @@ export default function LocationsEditScreen() {
                         </div>
                       ))
                     ) : (
-                      <div className="bp-muted bp-text-sm" style={{ fontWeight: 850 }}>
-                        No custom schedule yet.
-                      </div>
+                      <div className="bp-state-card bp-state-card--soft">No custom schedule yet.</div>
                     )}
 
                     <button className="bp-top-btn" type="button" onClick={addScheduleDay} style={{ marginTop: 10 }}>
@@ -419,9 +417,7 @@ export default function LocationsEditScreen() {
                     </button>
                   </div>
                 ) : (
-                  <div className="bp-muted bp-text-sm" style={{ fontWeight: 850 }}>
-                    Uses default/global schedule.
-                  </div>
+                  <div className="bp-state-card bp-state-card--soft">Uses default/global schedule.</div>
                 )}
               </div>
 
@@ -516,7 +512,7 @@ export default function LocationsEditScreen() {
               <div className="bp-card bp-location-edit__sidecard">
                 <div className="bp-section-title">Image</div>
                 <div className="bp-location-edit__avatar">
-                  {location.image_url ? <img src={location.image_url} alt={location.name || "Location"} /> : <div className="bp-muted">No image</div>}
+                  {location.image_url ? <img src={location.image_url} alt={location.name || "Location"} /> : <div className="bp-media-empty">No image</div>}
                 </div>
                 <div className="bp-location-edit__side-actions">
                   <button type="button" className="bp-top-btn" onClick={onPickImage}>

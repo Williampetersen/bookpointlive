@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ProContextCard from '../../components/ProContextCard';
 
 const METHODS = [
   { key: 'free', label: 'Free (No payment)' },
@@ -202,6 +203,19 @@ function PaymentsSettingsPro() {
   return (
     <div className="bp-payments">
       {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
+
+      <ProContextCard
+        eyebrow="Revenue Tools"
+        title="Need payment flows beyond the core gateways?"
+        description="Core payments handle checkout. Pro adds the follow-up revenue layer used when bookings need staged collection, recovery, and billing operations."
+        bullets={[
+          "Deposits and partial-payment flows for higher-value bookings.",
+          "Hosted payment links and invoice workflows after booking creation.",
+          "Refund handling and gateway-hub expansion for more processors.",
+        ]}
+        proTab="revenue"
+        primaryLabel="See Revenue Upgrade"
+      />
 
       <div className="bp-payments__grid">
         <div className="bp-card bp-p-14 bp-payments__overview">

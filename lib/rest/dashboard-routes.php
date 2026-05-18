@@ -7,7 +7,7 @@ add_action('rest_api_init', function(){
   register_rest_route('pointly-booking/v1', '/admin/dashboard', [
     'methods'  => 'GET',
     'permission_callback' => function(){
-      return current_user_can('administrator') || current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_settings');
+      return current_user_can('pointlybooking_manage_bookings') || current_user_can('manage_options');
     },
     'callback' => function(WP_REST_Request $req){
       global $wpdb;
@@ -128,11 +128,25 @@ add_action('rest_api_init', function(){
           ],
           'recent' => $recent,
           'chart7' => $chart,
+          'funnel' => class_exists('POINTLYBOOKING_FunnelAnalytics_Helper')
+            ? POINTLYBOOKING_FunnelAnalytics_Helper::dashboard_snapshot(30)
+            : [
+              'sessions_started' => 0,
+              'modal_closed' => 0,
+              'booking_submitted' => 0,
+              'booking_confirmed' => 0,
+              'resume_restored' => 0,
+              'draft_discarded' => 0,
+              'abandoned_captured' => 0,
+              'conversion_rate' => 0,
+              'resume_recovery_rate' => 0,
+              'steps' => [],
+              'payment_methods' => [],
+              'recent_abandoned' => [],
+            ],
         ]
       ], 200);
     }
   ]);
 
 });
-
-

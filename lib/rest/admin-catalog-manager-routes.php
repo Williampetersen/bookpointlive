@@ -92,38 +92,32 @@ function pointlybooking_rest_can_view_agent_service_relations() {
 
 function pointlybooking_rest_has_service_catalog_management_cap(): bool {
   $can_manage_services = current_user_can('pointlybooking_manage_services');
-  $can_manage_settings = current_user_can('pointlybooking_manage_settings');
   $can_manage_options = current_user_can('manage_options');
-  return $can_manage_services || $can_manage_settings || $can_manage_options;
+  return $can_manage_services || $can_manage_options;
 }
 
 function pointlybooking_rest_has_agent_catalog_management_cap(): bool {
   $can_manage_agents = current_user_can('pointlybooking_manage_agents');
-  $can_manage_settings = current_user_can('pointlybooking_manage_settings');
   $can_manage_options = current_user_can('manage_options');
-  return $can_manage_agents || $can_manage_settings || $can_manage_options;
+  return $can_manage_agents || $can_manage_options;
 }
 
 function pointlybooking_rest_has_agent_catalog_read_cap(): bool {
   $can_manage_agents = current_user_can('pointlybooking_manage_agents');
   $can_manage_services = current_user_can('pointlybooking_manage_services');
   $can_manage_bookings = current_user_can('pointlybooking_manage_bookings');
-  $can_manage_settings = current_user_can('pointlybooking_manage_settings');
   $can_manage_options = current_user_can('manage_options');
-  return $can_manage_agents || $can_manage_services || $can_manage_bookings || $can_manage_settings || $can_manage_options;
+  return $can_manage_agents || $can_manage_services || $can_manage_bookings || $can_manage_options;
 }
 
 function pointlybooking_rest_has_agent_service_relation_management_cap(): bool {
-  $can_manage_services = current_user_can('pointlybooking_manage_services');
-  $can_manage_settings = current_user_can('pointlybooking_manage_settings');
+  $can_manage_agents = current_user_can('pointlybooking_manage_agents');
   $can_manage_options = current_user_can('manage_options');
-  return $can_manage_services || $can_manage_settings || $can_manage_options;
+  return $can_manage_agents || $can_manage_options;
 }
 
 function pointlybooking_rest_has_agent_service_relation_read_cap(): bool {
-  $can_manage_relations = pointlybooking_rest_has_agent_service_relation_management_cap();
-  $can_manage_agents = current_user_can('pointlybooking_manage_agents');
-  return $can_manage_relations || $can_manage_agents;
+  return pointlybooking_rest_has_agent_service_relation_management_cap();
 }
 
 function pointlybooking_rest_can_read_categories_catalog(): bool {

@@ -2,6 +2,9 @@
 defined('ABSPATH') || exit;
 
 function pointlybooking_render_legacy_shell_start(string $title, string $subtitle = '', string $actions_html = '', string $active = ''): void {
+  $pro_active = function_exists('pointlybooking_pro_is_active') && pointlybooking_pro_is_active();
+  $pro_nav_label = $pro_active ? __('BookPoint Pro', 'pointly-booking') : __('Upgrade to Pro', 'pointly-booking');
+
   $nav = function(string $key, string $label, string $url) use ($active) {
     $cls = 'bp-nav-item' . ($active === $key ? ' active' : '');
     echo '<a class="' . esc_attr($cls) . '" href="' . esc_url($url) . '">' . esc_html($label) . '</a>';
@@ -108,16 +111,18 @@ function pointlybooking_render_legacy_shell_start(string $title, string $subtitl
           <div class="bp-group-sep" aria-hidden="true"></div>
           <?php $nav('services', 'Services', admin_url('admin.php?page=pointlybooking_services')); ?>
           <?php $nav('categories', 'Categories', admin_url('admin.php?page=pointlybooking_categories')); ?>
-          <?php $nav('extras', 'Service Extras', admin_url('admin.php?page=pointlybooking_extras')); ?>
+          <?php $nav('extras', 'Extra', admin_url('admin.php?page=pointlybooking_extras')); ?>
           <?php $nav('agents', 'Agents', admin_url('admin.php?page=pointlybooking_agents')); ?>
           <?php $nav('customers', 'Customers', admin_url('admin.php?page=pointlybooking_customers')); ?>
-          <?php $nav('promo', 'Promo Codes', admin_url('admin.php?page=pointlybooking_promo_codes')); ?>
-          <?php $nav('form-fields', 'Form Fields', admin_url('admin.php?page=pointlybooking_form_fields')); ?>
 
           <div class="bp-group-sep" aria-hidden="true"></div>
           <?php $nav('settings', 'Settings', admin_url('admin.php?page=pointlybooking_settings')); ?>
+          <?php $nav('form-fields', 'Form Fields', admin_url('admin.php?page=pointlybooking_settings&tab=form_fields')); ?>
+          <?php $nav('promo', 'Coupons', admin_url('admin.php?page=pointlybooking_settings&tab=promo_codes')); ?>
+          <?php $nav('how-to', 'How To Use', admin_url('admin.php?page=pointlybooking_how_to_use')); ?>
           <?php $nav('audit', 'Audit Log', admin_url('admin.php?page=pointlybooking_audit')); ?>
           <?php $nav('tools', 'Tools', admin_url('admin.php?page=pointlybooking_tools')); ?>
+          <?php $nav('pro', $pro_nav_label, admin_url('admin.php?page=pointlybooking_pro')); ?>
         </nav>
 
         <div class="bp-sidebar-footer">

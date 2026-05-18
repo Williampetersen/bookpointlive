@@ -8,7 +8,7 @@ add_action('rest_api_init', function () {
     'methods'  => 'GET',
     'callback' => 'pointlybooking_admin_calendar_get_bookings',
     'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_services') || current_user_can('pointlybooking_manage_settings');
+      return current_user_can('pointlybooking_manage_bookings') || current_user_can('manage_options');
     },
   ]);
 
@@ -266,8 +266,10 @@ function pointlybooking_admin_calendar_get_bookings(WP_REST_Request $req) {
   $bCols = pointlybooking_db_table_columns($bookings_table);
 
   $has_start_datetime = in_array('start_datetime', $bCols, true);
+  $has_end_datetime = in_array('end_datetime', $bCols, true);
   $has_start_date = in_array('start_date', $bCols, true);
   $has_start_time = in_array('start_time', $bCols, true);
+  $has_end_time = in_array('end_time', $bCols, true);
 
   if (!$has_start_datetime && !$has_start_date) {
     return new WP_REST_Response(['status' => 'error', 'message' => 'Booking date columns not found'], 500);
@@ -347,11 +349,21 @@ function pointlybooking_admin_calendar_get_bookings(WP_REST_Request $req) {
     }
 
     $start_ts = $start_dt ? strtotime($start_dt) : null;
-    $end_ts = $start_ts ? ($start_ts + ($occupied * 60)) : null;
+    $end_ts = null;
+    if ($has_end_datetime && !empty($r['end_datetime'])) {
+      $end_ts = strtotime((string)$r['end_datetime']);
+    } elseif ($has_end_time && $has_start_date && !empty($r['end_time'])) {
+      $end_ts = strtotime((string)($r['start_date'] ?? '') . ' ' . (string)$r['end_time']);
+      if ($end_ts && $start_ts && $end_ts <= $start_ts) {
+        $end_ts += DAY_IN_SECONDS;
+      }
+    } elseif ($start_ts) {
+      $end_ts = $start_ts + ($occupied * 60);
+    }
 
     $start_date = $start_ts ? gmdate('Y-m-d', $start_ts) : ($r['start_date'] ?? '');
     $start_time = $start_ts ? gmdate('H:i', $start_ts) : substr((string)($r['start_time'] ?? ''), 0, 5);
-    $end_time = $end_ts ? gmdate('H:i', $end_ts) : '';
+    $end_time = $end_ts ? gmdate('H:i', $end_ts) : substr((string)($r['end_time'] ?? ''), 0, 5);
 
     $customer_name = (string)($r['customer_name_display'] ?? '');
     $agent_name = (string)($r['agent_name_display'] ?? '');
@@ -405,6 +417,7 @@ function pointlybooking_rest_admin_calendar_events(WP_REST_Request $req) {
   $has_end_datetime = in_array('end_datetime', $bCols, true);
   $has_start_date = in_array('start_date', $bCols, true);
   $has_start_time = in_array('start_time', $bCols, true);
+  $has_end_time = in_array('end_time', $bCols, true);
   if (!$has_start_datetime && !$has_start_date) {
     return new WP_REST_Response(['status' => 'error', 'message' => 'Booking date columns not found'], 500);
   }
@@ -486,12 +499,22 @@ function pointlybooking_rest_admin_calendar_events(WP_REST_Request $req) {
     $start_ts = $start_dt ? strtotime($start_dt) : null;
     if (!$start_ts) continue;
 
-    $end_dt = '';
+    $end_ts = null;
     if ($has_end_datetime && !empty($r['end_datetime'])) {
-      $end_dt = $r['end_datetime'];
-    } else {
-      $end_dt = gmdate('Y-m-d H:i:s', $start_ts + ($duration * 60));
+      $end_ts = strtotime((string)$r['end_datetime']);
+    } elseif ($has_end_time && $has_start_date && !empty($r['end_time'])) {
+      $end_ts = strtotime((string)($r['start_date'] ?? '') . ' ' . (string)$r['end_time']);
+      if ($end_ts && $end_ts <= $start_ts) {
+        $end_ts += DAY_IN_SECONDS;
+      }
     }
+    if (!$end_ts) {
+      $end_ts = $start_ts + ($duration * 60);
+    }
+
+    $end_dt = gmdate('Y-m-d H:i:s', $end_ts);
+    $start_time = gmdate('H:i', $start_ts);
+    $end_time = gmdate('H:i', $end_ts);
 
     $customer_name = (string)($r['customer_name_display'] ?? '');
     $agent_name = (string)($r['agent_name_display'] ?? '');
@@ -505,6 +528,8 @@ function pointlybooking_rest_admin_calendar_events(WP_REST_Request $req) {
       'end' => $end_dt,
       'status' => $r['status'] ?? 'pending',
       'service_name' => $r['service_name'] ?? '',
+      'start_time' => $start_time,
+      'end_time' => $end_time,
       'agent_name' => $agent_name,
       'customer_name' => $customer_name,
       'customer_email' => (string)($r['customer_email_display'] ?? ''),

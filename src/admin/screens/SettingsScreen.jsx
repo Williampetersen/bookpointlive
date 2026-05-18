@@ -1,12 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
-import ScheduleScreen from "./ScheduleScreen";
-import HolidaysScreen from "./HolidaysScreen";
-import FormFieldsScreen from "./FormFieldsScreen";
-import PromoCodesScreen from "./PromoCodesScreen";
-import NotificationsScreen from "./NotificationsScreen";
-import AuditScreen from "./AuditScreen";
-import ToolsScreen from "./ToolsScreen";
-import PaymentsSettings from "./settings/PaymentsSettings";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { bpFetch } from "../api/client";
+import { useAdminToast } from "../hooks/useAdminToast";
 
 const SETTINGS_TABS = [
   { key: "general", label: "General" },
@@ -27,6 +21,34 @@ const BOOKING_STATUS_OPTIONS = [
   { value: "cancelled", label: "Cancelled" },
   { value: "completed", label: "Completed" },
 ];
+
+const ScheduleScreen = lazy(() => import("./ScheduleScreen"));
+const HolidaysScreen = lazy(() => import("./HolidaysScreen"));
+const FormFieldsScreen = lazy(() => import("./FormFieldsScreen"));
+const PromoCodesScreen = lazy(() => import("./PromoCodesScreen"));
+const NotificationsScreen = lazy(() => import("./NotificationsScreen"));
+const AuditScreen = lazy(() => import("./AuditScreen"));
+const ToolsScreen = lazy(() => import("./ToolsScreen"));
+const PaymentsSettings = lazy(() => import("./settings/PaymentsSettings"));
+
+const TAB_LOADING_LABELS = {
+  payments: "payment settings",
+  schedule: "schedule",
+  holidays: "holidays",
+  form_fields: "form fields",
+  promo_codes: "promo codes",
+  notifications: "notifications",
+  audit_log: "audit log",
+  tools: "tools",
+};
+
+function filterSettingsTabs(canManageTools) {
+  if (canManageTools) {
+    return SETTINGS_TABS;
+  }
+
+  return SETTINGS_TABS.filter((tab) => tab.key !== "audit_log" && tab.key !== "tools");
+}
 
 function currencyPreview(code, position) {
   const currency = String(code || "USD").toUpperCase();
@@ -50,13 +72,17 @@ function currencyPreview(code, position) {
 }
 
 export default function SettingsScreen() {
+  const canManageTools = Boolean(window.pointlybooking_ADMIN?.caps?.manageTools);
+  const availableTabs = filterSettingsTabs(canManageTools);
   const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
-  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState(() => {
     const tab = new URLSearchParams(window.location.search).get("tab");
-    return SETTINGS_TABS.find((t) => t.key === tab)?.key || "general";
+    return filterSettingsTabs(canManageTools).find((t) => t.key === tab)?.key || "general";
   });
+  const { showSuccessToast } = useAdminToast();
 
   const currencyOptions = useMemo(() => ([
     { code: "AED", name: "UAE Dirham" },
@@ -218,7 +244,14 @@ export default function SettingsScreen() {
   ]), []);
 
   useEffect(() => {
-    loadSettings();  }, []);
+    loadSettings();
+  }, []);
+
+  useEffect(() => {
+    if (!availableTabs.some((tab) => tab.key === activeTab)) {
+      setActiveTab("general");
+    }
+  }, [activeTab, availableTabs]);
 
   const setTab = (key) => {
     const url = new URL(window.location.href);
@@ -230,19 +263,20 @@ export default function SettingsScreen() {
   async function loadSettings() {
     try {
       setLoading(true);
-      const resp = await fetch(`${window.pointlybooking_ADMIN?.restUrl}/admin/settings`, {
-        headers: { "X-WP-Nonce": window.pointlybooking_ADMIN?.nonce },
-      });
-      const json = await resp.json();
-      setSettings(json.data || {});
+      setError("");
+      const resp = await bpFetch("/admin/settings");
+      setSettings(resp?.data || {});
     } catch (e) {
       console.error(e);
+      setError(e?.message || "Failed to load settings.");
+      setSettings({});
     } finally {
       setLoading(false);
     }
   }
+
   function updateSetting(key, value) {
-    setSettings({ ...settings, [key]: value });
+    setSettings((prev) => ({ ...prev, [key]: value }));
   }
 
   function getSetting(keys, fallback) {
@@ -261,23 +295,21 @@ export default function SettingsScreen() {
 
   async function saveSettings() {
     try {
-      const resp = await fetch(`${window.pointlybooking_ADMIN?.restUrl}/admin/settings`, {
+      setSaving(true);
+      setError("");
+      await bpFetch("/admin/settings", {
         method: "POST",
-        headers: {
-          "X-WP-Nonce": window.pointlybooking_ADMIN?.nonce,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(settings),
+        body: settings,
       });
-      const json = await resp.json();
-      if (json.status === "success") {
-        setSaved(true);
-        setTimeout(() => setSaved(false), 3000);
-      }
+      showSuccessToast("Settings saved.");
     } catch (e) {
       console.error(e);
+      setError(e?.message || "Failed to save settings.");
+    } finally {
+      setSaving(false);
     }
   }
+
   // Advanced settings panel removed (keeps Settings clean and avoids accidental edits).
 
   function renderInput(key, value) {
@@ -329,7 +361,9 @@ export default function SettingsScreen() {
     );
   }
 
-  if (loading) return <div className="bp-card">Loading...</div>;
+  if (loading) return <div className="bp-state-card">Loading settings...</div>;
+
+  const saveLabel = saving ? "Saving..." : "Save Settings";
 
   return (
     <div className="bp-container bp-settings">
@@ -340,15 +374,18 @@ export default function SettingsScreen() {
         </div>
         {activeTab === "general" ? (
           <div className="bp-settings-actions is-top">
-            <button onClick={saveSettings} className="bp-btn bp-btn-primary">Save Settings</button>
-            {saved && <span className="bp-settings-saved">Saved!</span>}
+            <button onClick={saveSettings} className="bp-btn bp-btn-primary" disabled={saving}>
+              {saveLabel}
+            </button>
           </div>
         ) : null}
       </div>
 
+      {error ? <div className="bp-alert bp-alert-error">{error}</div> : null}
+
       <div className="bp-settings-layout">
         <div className="bp-settings-nav bp-card">
-          {SETTINGS_TABS.map((tab) => (
+          {availableTabs.map((tab) => (
             <button
               key={tab.key}
               className={`bp-tab ${activeTab === tab.key ? "active" : ""}`}
@@ -500,47 +537,35 @@ export default function SettingsScreen() {
                 </div>
 
                 <div className="bp-settings-actions">
-                  <button onClick={saveSettings} className="bp-btn bp-btn-primary">Save Settings</button>
-                  {saved && <span className="bp-settings-saved">Saved!</span>}
+                  <button onClick={saveSettings} className="bp-btn bp-btn-primary" disabled={saving}>
+                    {saveLabel}
+                  </button>
                 </div>
               </div>
             </div>
           )}
 
-          {activeTab === "schedule" && (
-            <ScheduleScreen embedded />
-          )}
-
-          {activeTab === "payments" && (
-            <PaymentsSettings />
-          )}
-
-          {activeTab === "holidays" && (
-            <HolidaysScreen embedded />
-          )}
-
-          {activeTab === "form_fields" && (
-            <FormFieldsScreen embedded />
-          )}
-
-          {activeTab === "promo_codes" && (
-            <PromoCodesScreen />
-          )}
-
-          {activeTab === "notifications" && (
-            <NotificationsScreen />
-          )}
-
-          {activeTab === "audit_log" && (
-            <AuditScreen />
-          )}
-
-          {activeTab === "tools" && (
-            <ToolsScreen />
-          )}        </div>
+          {activeTab !== "general" ? (
+            <Suspense fallback={<SettingsTabLoadingState tab={activeTab} />}>
+              {activeTab === "schedule" ? <ScheduleScreen embedded /> : null}
+              {activeTab === "payments" ? <PaymentsSettings /> : null}
+              {activeTab === "holidays" ? <HolidaysScreen embedded /> : null}
+              {activeTab === "form_fields" ? <FormFieldsScreen embedded /> : null}
+              {activeTab === "promo_codes" ? <PromoCodesScreen /> : null}
+              {activeTab === "notifications" ? <NotificationsScreen /> : null}
+              {activeTab === "audit_log" ? <AuditScreen /> : null}
+              {activeTab === "tools" ? <ToolsScreen /> : null}
+            </Suspense>
+          ) : null}
+        </div>
       </div>
     </div>
   );
+}
+
+function SettingsTabLoadingState({ tab }) {
+  const label = TAB_LOADING_LABELS[tab] || "settings panel";
+  return <div className="bp-state-card bp-state-card--inline">Loading {label}...</div>;
 }
 
 

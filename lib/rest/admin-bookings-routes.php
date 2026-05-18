@@ -9,7 +9,7 @@ add_action('rest_api_init', function () {
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_booking_create',
     'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_settings');
+      return current_user_can('pointlybooking_manage_bookings') || current_user_can('manage_options');
     },
   ]);
 
@@ -18,7 +18,7 @@ add_action('rest_api_init', function () {
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_booking_get',
     'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_settings');
+      return current_user_can('pointlybooking_manage_bookings') || current_user_can('manage_options');
     },
   ]);
 
@@ -27,7 +27,7 @@ add_action('rest_api_init', function () {
     'methods'  => 'PATCH',
     'callback' => 'pointlybooking_rest_admin_booking_patch',
     'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_settings');
+      return current_user_can('pointlybooking_manage_bookings') || current_user_can('manage_options');
     },
   ]);
 
@@ -36,7 +36,7 @@ add_action('rest_api_init', function () {
     'methods'  => 'DELETE',
     'callback' => 'pointlybooking_rest_admin_booking_delete',
     'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_settings');
+      return current_user_can('pointlybooking_manage_bookings') || current_user_can('manage_options');
     },
   ]);
 
@@ -805,4 +805,3 @@ function pointlybooking_has_conflict($agent_id, $date, $start_hhmm, $end_hhmm, $
 
   return false;
 }
-

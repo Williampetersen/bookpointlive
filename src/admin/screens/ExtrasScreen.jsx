@@ -1,5 +1,18 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
+import { EntityKpiCards, EntitySearchFilters, EntityStateCard } from "../components/EntityIndexControls";
+
+const STATUS_OPTIONS = [
+  { value: "all", toolbarLabel: "All statuses", sheetLabel: "All" },
+  { value: "active", toolbarLabel: "Active", sheetLabel: "Active" },
+  { value: "inactive", toolbarLabel: "Inactive", sheetLabel: "Inactive" },
+];
+
+const SORT_OPTIONS = [
+  { value: "name", toolbarLabel: "Sort: Name", sheetLabel: "Name" },
+  { value: "price", toolbarLabel: "Sort: Price", sheetLabel: "Price" },
+  { value: "sort", toolbarLabel: "Sort: Order", sheetLabel: "Order" },
+];
 
 export default function ExtrasScreen() {
   const [extras, setExtras] = useState([]);
@@ -76,7 +89,7 @@ export default function ExtrasScreen() {
 
   return (
     <div className="myplugin-page bp-extras">
-      <main className="myplugin-content">
+      <main className="myplugin-content bp-entity-index">
         <div className="bp-page-head">
           <div>
             <div className="bp-h1">Service Extras</div>
@@ -91,59 +104,41 @@ export default function ExtrasScreen() {
 
         {error ? <div className="bp-error">{error}</div> : null}
 
-        <div className="bp-cards" style={{ marginBottom: 14 }}>
-          <div className="bp-card">
-            <div className="bp-card-label">Total</div>
-            <div className="bp-card-value">{loading ? "..." : stats.total}</div>
-          </div>
-          <div className="bp-card">
-            <div className="bp-card-label">Active</div>
-            <div className="bp-card-value">{loading ? "..." : stats.active}</div>
-          </div>
-          <div className="bp-card">
-            <div className="bp-card-label">Inactive</div>
-            <div className="bp-card-value">{loading ? "..." : stats.inactive}</div>
-          </div>
-        </div>
+        <EntityKpiCards
+          items={[
+            { label: "Total", value: loading ? "..." : stats.total },
+            { label: "Active", value: loading ? "..." : stats.active },
+            { label: "Inactive", value: loading ? "..." : stats.inactive },
+          ]}
+        />
 
-        {/* Desktop/tablet filters */}
-        <div className="bp-card bp-extras__filters-inline" style={{ marginBottom: 16 }}>
-          <div className="bp-filters">
-            <input
-              type="text"
-              placeholder="Search extras..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bp-input"
-              style={{ flex: 1, minWidth: 240 }}
-            />
-            <select className="bp-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-            <select className="bp-input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="name">Sort: Name</option>
-              <option value="price">Sort: Price</option>
-              <option value="sort">Sort: Order</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Mobile toolbar */}
-        <div className="bp-extras__toolbar">
-          <button className="bp-top-btn" type="button" onClick={() => setFiltersOpen(true)}>
-            Filters
-          </button>
-          <div className="bp-muted" style={{ fontWeight: 900 }}>
-            {loading ? "..." : `${filtered.length} shown`}
-          </div>
-        </div>
+        <EntitySearchFilters
+          desktopClassName="bp-extras__filters-inline"
+          mobileClassName="bp-extras__toolbar"
+          searchPlaceholder="Search extras..."
+          searchValue={search}
+          onSearchChange={setSearch}
+          statusValue={status}
+          onStatusChange={setStatus}
+          statusOptions={STATUS_OPTIONS}
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={SORT_OPTIONS}
+          filtersOpen={filtersOpen}
+          setFiltersOpen={setFiltersOpen}
+          shownCount={filtered.length}
+          loading={loading}
+          onClear={() => {
+            setSearch("");
+            setStatus("all");
+            setSortBy("name");
+          }}
+        />
 
         {loading ? (
-          <div className="bp-card">Loading...</div>
+          <EntityStateCard>Loading...</EntityStateCard>
         ) : filtered.length === 0 ? (
-          <div className="bp-card">No extras found.</div>
+          <EntityStateCard>No extras found.</EntityStateCard>
         ) : (
           <div className="bp-entity-grid bp-extras__grid">
             {filtered.map((x) => {
@@ -195,72 +190,6 @@ export default function ExtrasScreen() {
             })}
           </div>
         )}
-
-        {filtersOpen ? (
-          <div
-            className="bp-sheet"
-            onMouseDown={(e) => {
-              if (e.target.classList.contains("bp-sheet")) setFiltersOpen(false);
-            }}
-          >
-            <div className="bp-sheet-card">
-              <div className="bp-sheet-head">
-                <div style={{ fontWeight: 1000 }}>Filters</div>
-                <button className="bp-top-btn" type="button" onClick={() => setFiltersOpen(false)}>
-                  Close
-                </button>
-              </div>
-              <div className="bp-sheet-body">
-                <div className="bp-sheet-grid2">
-                  <div>
-                    <label className="bp-filter-label">Search</label>
-                    <input
-                      className="bp-input"
-                      placeholder="Search extras..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="bp-filter-label">Status</label>
-                    <select className="bp-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-                      <option value="all">All</option>
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="bp-sheet-grid2" style={{ marginTop: 10 }}>
-                  <div>
-                    <label className="bp-filter-label">Sort</label>
-                    <select className="bp-input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                      <option value="name">Name</option>
-                      <option value="price">Price</option>
-                      <option value="sort">Order</option>
-                    </select>
-                  </div>
-                  <div />
-                </div>
-                <div className="bp-sheet-actions">
-                  <button
-                    className="bp-btn"
-                    type="button"
-                    onClick={() => {
-                      setSearch("");
-                      setStatus("all");
-                      setSortBy("name");
-                    }}
-                  >
-                    Clear
-                  </button>
-                  <button className="bp-primary-btn" type="button" onClick={() => setFiltersOpen(false)}>
-                    Apply
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </main>
     </div>
   );

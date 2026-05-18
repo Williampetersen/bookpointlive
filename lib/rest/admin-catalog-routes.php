@@ -11,7 +11,6 @@ add_action('rest_api_init', function () {
     'permission_callback' => function () {
       return current_user_can('pointlybooking_manage_bookings')
         || current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
         || current_user_can('manage_options');
     },
   ]);
@@ -372,4 +371,3 @@ function pointlybooking_rest_admin_availability_slots(WP_REST_Request $req) {
     'slots'=>$slots
   ]], 200);
 }
-

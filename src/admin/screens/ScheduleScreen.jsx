@@ -447,7 +447,7 @@ export default function ScheduleScreen({ embedded = false }) {
             </div>
 
             {loading ? (
-              <div className="bp-muted">Loading...</div>
+              <div className="bp-state-card bp-state-card--inline">Loading schedule...</div>
             ) : (
               <div className="bp-sched-days">
                 {DAYS.map((d) => {
@@ -626,7 +626,7 @@ export default function ScheduleScreen({ embedded = false }) {
         {viewTab === "week" ? (
           <div className="bp-sched-week">
             {loading ? (
-              <div className="bp-muted">Loading...</div>
+              <div className="bp-state-card bp-state-card--inline">Loading schedule...</div>
             ) : (
               <div className="bp-week-grid">
                 {DAYS.map((d) => {

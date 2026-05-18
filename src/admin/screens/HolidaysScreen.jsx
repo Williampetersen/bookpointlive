@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
+import { Modal } from "../ui/Modal";
 
 const monthName = (yyyyMmDd) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(yyyyMmDd || "").slice(0, 10));
@@ -79,18 +80,25 @@ function HolidayModal({ agents, row, onClose, onSaved }) {
     }
   };
 
-  return (
-    <div className="bp-modal-overlay" role="dialog" aria-modal="true">
-      <div className="bp-modal bp-w-720 bp-card bp-holidays-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="bp-card-head" style={{ padding: 14, borderBottom: "1px solid rgba(15,23,42,.08)" }}>
-          <div style={{ minWidth: 0 }}>
-            <div className="bp-section-title" style={{ margin: 0 }}>Edit holiday</div>
-            <div className="bp-muted bp-text-xs">{formatRange(row.start_date, row.end_date)}</div>
-          </div>
-          <button type="button" className="bp-btn" onClick={onClose}>Close</button>
-        </div>
+  const footer = (
+    <div className="bp-holidays-modal__footer">
+      <button type="button" className="bp-btn bp-btn-ghost" onClick={onClose}>Cancel</button>
+      <button type="button" className="bp-btn bp-btn-primary" disabled={!canSave} onClick={save}>
+        {saving ? "Saving..." : "Save changes"}
+      </button>
+    </div>
+  );
 
-        <div style={{ padding: 14, display: "grid", gap: 12 }}>
+  return (
+    <Modal
+      open={Boolean(row)}
+      title="Edit holiday"
+      subtitle={formatRange(row.start_date, row.end_date)}
+      onClose={onClose}
+      width="720px"
+      footer={footer}
+    >
+      <div className="bp-holidays-modal__body">
           {error ? <div className="bp-alert bp-alert-error">{error}</div> : null}
 
           <div className="bp-grid bp-grid-2 bp-gap-10">
@@ -150,16 +158,8 @@ function HolidayModal({ agents, row, onClose, onSaved }) {
               </div>
             </div>
           </div>
-        </div>
-
-        <div className="bp-payments-bar" style={{ borderRadius: 0, borderLeft: 0, borderRight: 0, borderBottom: 0 }}>
-          <button type="button" className="bp-btn bp-btn-ghost" onClick={onClose}>Cancel</button>
-          <button type="button" className="bp-btn bp-btn-primary" disabled={!canSave} onClick={save}>
-            {saving ? "Saving..." : "Save changes"}
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -399,11 +399,9 @@ export default function HolidaysScreen({ embedded = false }) {
             </span>
           </div>
 
-          {loading ? <div className="bp-muted" style={{ padding: 14 }}>Loading...</div> : null}
+          {loading ? <div className="bp-state-card bp-state-card--inline">Loading holidays...</div> : null}
           {!loading && filtered.length === 0 ? (
-            <div className="bp-muted" style={{ padding: 14 }}>
-              No holidays yet. Add one on the right.
-            </div>
+            <div className="bp-state-card bp-state-card--inline">No holidays yet. Add one on the right.</div>
           ) : null}
 
           {!loading && filtered.length > 0 ? (

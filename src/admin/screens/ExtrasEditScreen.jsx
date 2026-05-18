@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
 import { pickImage } from "../ui/wpMedia";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChanges";
+import { queueAdminToast } from "../utils/adminToast";
 
 function normalizeExtra(raw, id) {
   const isActive =
@@ -196,6 +197,7 @@ export default function ExtrasEditScreen() {
         newId = Number(res?.data?.id || res?.data?.extra?.id || res?.id || 0) || 0;
         if (newId) {
           await bpFetch(`/admin/extras/${newId}/services`, { method: "PUT", body: { service_ids: extra.service_ids || [] } });
+          queueAdminToast("Saved successfully.");
           navigateAfterSave(`admin.php?page=pointlybooking_extras_edit&id=${newId}`);
           return;
         }
@@ -246,7 +248,7 @@ export default function ExtrasEditScreen() {
         {error ? <div className="bp-error">{error}</div> : null}
 
         {loading ? (
-          <div className="bp-card">Loading...</div>
+          <div className="bp-state-card">Loading extra details...</div>
         ) : (
           <div className="bp-extra-edit__grid">
             <section className="bp-extra-edit__main">
@@ -367,7 +369,7 @@ export default function ExtrasEditScreen() {
                   {extra.image_url ? (
                     <img src={extra.image_url} alt={extra.name || "Extra"} />
                   ) : (
-                    <div className="bp-muted">No image</div>
+                    <div className="bp-media-empty">No image</div>
                   )}
                 </div>
                 <div className="bp-extra-edit__side-actions">

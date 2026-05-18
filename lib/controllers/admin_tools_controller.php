@@ -5,9 +5,7 @@ defined('ABSPATH') || exit;
 final class POINTLYBOOKING_AdminToolsController extends POINTLYBOOKING_Controller {
 
   public function index() : void {
-    if (!current_user_can('pointlybooking_manage_tools') && !current_user_can('pointlybooking_manage_settings')) {
-      wp_die(esc_html__('You do not have permission to access this page.', 'pointly-booking'));
-    }
+    $this->require_cap('pointlybooking_manage_tools');
 
     global $wpdb;
 
@@ -90,12 +88,15 @@ final class POINTLYBOOKING_AdminToolsController extends POINTLYBOOKING_Controlle
     $this->require_cap('pointlybooking_manage_tools');
     check_admin_referer('pointlybooking_admin');
 
+    $preset = $this->post_key('preset');
     $count_services = $this->post_absint('services') ?: 3;
     $count_agents = $this->post_absint('agents') ?: 3;
     $count_customers = $this->post_absint('customers') ?: 5;
     $count_bookings = $this->post_absint('bookings') ?: 10;
 
-    $result = POINTLYBOOKING_DemoHelper::generate($count_services, $count_agents, $count_customers, $count_bookings);
+    $result = POINTLYBOOKING_DemoHelper::generate($count_services, $count_agents, $count_customers, $count_bookings, [
+      'preset' => $preset,
+    ]);
 
     POINTLYBOOKING_AuditHelper::log('tools_demo_generated', ['actor_type' => 'admin', 'meta' => $result]);
 

@@ -40,6 +40,7 @@ defined('ABSPATH') || exit;
     <div class="bp-reschedule"
          data-service-id="<?php echo esc_attr((string) (int) ($booking['service_id'] ?? 0)); ?>"
          data-agent-id="<?php echo esc_attr((string) (int) ($booking['agent_id'] ?? 0)); ?>"
+         data-manage-key="<?php echo esc_attr((string) ($manage_key ?? '')); ?>"
          data-exclude-booking-id="<?php echo esc_attr((string) (int) ($booking['id'] ?? 0)); ?>">
       <div class="bp-row">
         <div class="bp-field">

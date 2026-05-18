@@ -12,24 +12,26 @@ export default function StepCategory({ categories, value, onChange, onBack, onNe
 
   return (
     <div className="bp-step">
-      <div className="bp-list">
-        {filtered.map((cat) => {
-          const selected = (value || []).some((v) => String(v) === String(cat.id));
-          return (
-            <button
-              key={cat.id}
-              type="button"
-              className={selected ? 'bp-card active' : 'bp-card'}
-              onClick={() => selectOne(cat.id)}
-            >
-              <div className="bp-card-row">
-                <img className="bp-card-thumb" src={imgOf(cat, 'service-image.png')} alt="" />
-                <div className="bp-card-title">{cat.name}</div>
-              </div>
-            </button>
-          );
-        })}
-        {!filtered.length ? <div className="bp-empty">No categories found.</div> : null}
+      <div className="bp-step-body">
+        <div className="bp-list">
+          {filtered.map((cat) => {
+            const selected = (value || []).some((v) => String(v) === String(cat.id));
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                className={selected ? 'bp-card active' : 'bp-card'}
+                onClick={() => selectOne(cat.id)}
+              >
+                <div className="bp-card-row">
+                  <img className="bp-card-thumb" src={imgOf(cat, 'service-image.png')} alt="" />
+                  <div className="bp-card-title">{cat.name}</div>
+                </div>
+              </button>
+            );
+          })}
+          {!filtered.length ? <div className="bp-empty">No categories found.</div> : null}
+        </div>
       </div>
 
       <div className="bp-step-footer">

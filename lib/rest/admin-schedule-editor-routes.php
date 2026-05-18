@@ -2,33 +2,31 @@
 defined('ABSPATH') || exit;
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- This file's wpdb SQL paths interpolate only hardcoded plugin table names with a sanitized WordPress prefix; dynamic values remain prepared or static by design.
 
+function pointlybooking_rest_can_manage_agent_schedule(): bool {
+  return current_user_can('pointlybooking_manage_agents') || current_user_can('manage_options');
+}
+
 add_action('rest_api_init', function () {
 
   // GET schedule for agent
   register_rest_route('pointly-booking/v1', '/admin/agents/(?P<id>\d+)/schedule', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_get_agent_schedule',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_services') || current_user_can('pointlybooking_manage_settings');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_agent_schedule',
   ]);
 
   // PUT (bulk save) schedule for agent
   register_rest_route('pointly-booking/v1', '/admin/agents/(?P<id>\d+)/schedule', [
     'methods'  => ['PUT', 'POST'],
     'callback' => 'pointlybooking_rest_admin_save_agent_schedule',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_services') || current_user_can('pointlybooking_manage_settings');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_agent_schedule',
   ]);
 
   // POST copy schedule from another agent
   register_rest_route('pointly-booking/v1', '/admin/agents/(?P<id>\d+)/schedule/copy', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_copy_agent_schedule',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_services') || current_user_can('pointlybooking_manage_settings');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_agent_schedule',
   ]);
 });
 
@@ -232,7 +230,7 @@ function pointlybooking_rest_admin_copy_agent_schedule(WP_REST_Request $req) {
   // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Table names in this function are validated local plugin table names built from hardcoded plugin suffixes.
   global $wpdb;
   
-  if (!current_user_can('administrator') && !current_user_can('pointlybooking_manage_settings')) {
+  if (!pointlybooking_rest_can_manage_agent_schedule()) {
     return new WP_REST_Response(['status'=>'error','message'=>'Forbidden'], 403);
   }
   

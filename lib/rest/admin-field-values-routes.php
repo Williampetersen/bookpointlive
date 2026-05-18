@@ -1,13 +1,28 @@
 <?php
 defined('ABSPATH') || exit;
 
+function pointlybooking_rest_can_read_admin_field_values(WP_REST_Request $req): bool {
+  if (current_user_can('manage_options')) {
+    return true;
+  }
+
+  $entity_type = sanitize_key((string) $req->get_param('entity_type'));
+  if ($entity_type === 'booking') {
+    return current_user_can('pointlybooking_manage_bookings');
+  }
+
+  if ($entity_type === 'customer') {
+    return current_user_can('pointlybooking_manage_customers');
+  }
+
+  return false;
+}
+
 add_action('rest_api_init', function(){
   register_rest_route('pointly-booking/v1', '/admin/field-values', [
     'methods'=>'GET',
     'callback'=>'pointlybooking_admin_get_field_values',
-    'permission_callback'=>function(){
-      return current_user_can('pointlybooking_manage_bookings') || current_user_can('pointlybooking_manage_settings');
-    }
+    'permission_callback'=>'pointlybooking_rest_can_read_admin_field_values',
   ]);
 });
 

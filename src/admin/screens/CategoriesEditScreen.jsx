@@ -1,7 +1,9 @@
 ﻿import React, { useEffect, useState } from "react";
 import { bpFetch } from "../api/client";
+import { useAdminToast } from "../hooks/useAdminToast";
 import { pickImage } from "../ui/wpMedia";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChanges";
+import { queueAdminToast } from "../utils/adminToast";
 
 function normalizeCategory(raw, id) {
   const isActive =
@@ -29,9 +31,9 @@ export default function CategoriesEditScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
   const [dirty, setDirty] = useState(false);
   const { navigateAfterSave } = useUnsavedChangesGuard(dirty, setDirty);
+  const { showSuccessToast } = useAdminToast();
 
   const [cat, setCat] = useState(() =>
     normalizeCategory(
@@ -80,12 +82,6 @@ export default function CategoriesEditScreen() {
     };
   }, [id]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 2500);
-    return () => clearTimeout(t);
-  }, [toast]);
-
   function update(patch) {
     setCat((prev) => ({ ...prev, ...patch }));
     setDirty(true);
@@ -128,12 +124,15 @@ export default function CategoriesEditScreen() {
         newId = Number(res?.data?.id || res?.data?.category?.id || res?.id || 0) || 0;
       }
 
-      setToast("Saved successfully.");
       setDirty(false);
 
       if (!id && newId) {
+        queueAdminToast("Changes saved.");
         navigateAfterSave(`admin.php?page=pointlybooking_categories_edit&id=${newId}`);
+        return;
       }
+
+      showSuccessToast("Changes saved.");
     } catch (e) {
       console.error(e);
       setError(e?.message || "Save failed");
@@ -160,8 +159,6 @@ export default function CategoriesEditScreen() {
   return (
     <div className="myplugin-page bp-category-edit">
       <main className="myplugin-content">
-        {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
-
         <div className="bp-category-edit__head">
           <div>
             <div className="bp-muted bp-text-sm" style={{ fontWeight: 900 }}>
@@ -177,7 +174,7 @@ export default function CategoriesEditScreen() {
         {error ? <div className="bp-error">{error}</div> : null}
 
         {loading ? (
-          <div className="bp-card">Loading...</div>
+          <div className="bp-state-card">Loading category details...</div>
         ) : (
           <div className="bp-category-edit__grid">
             <section className="bp-category-edit__main">
@@ -208,7 +205,7 @@ export default function CategoriesEditScreen() {
               <div className="bp-card bp-category-edit__sidecard">
                 <div className="bp-section-title">Image</div>
                 <div className="bp-category-edit__avatar">
-                  {cat.image_url ? <img src={cat.image_url} alt={cat.name || "Category"} /> : <div className="bp-muted">No image</div>}
+                  {cat.image_url ? <img src={cat.image_url} alt={cat.name || "Category"} /> : <div className="bp-media-empty">No image</div>}
                 </div>
                 <div className="bp-category-edit__side-actions">
                   <button type="button" className="bp-top-btn" onClick={onPickImage}>

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { bpFetch } from "../api/client";
 import { iconDataUri } from "../icons/iconData";
+import { Drawer } from "../ui/Drawer";
 
 const SCOPES = [
   { key: "form", label: "Form", icon: "designer" },
@@ -127,20 +128,7 @@ function Preview({ field }) {
 
 function EditorDrawer({ open, title, children, onClose }) {
   if (!open) return null;
-  return (
-    <div className="bp-ff-drawer__overlay" onMouseDown={onClose} role="dialog" aria-modal="true">
-      <div className="bp-ff-drawer" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="bp-ff-drawer__head">
-          <div style={{ minWidth: 0 }}>
-            <div className="bp-section-title" style={{ margin: 0 }}>{title}</div>
-            <div className="bp-muted bp-text-xs">Edit and save changes.</div>
-          </div>
-          <button className="bp-btn" type="button" onClick={onClose}>Close</button>
-        </div>
-        <div className="bp-ff-drawer__body">{children}</div>
-      </div>
-    </div>
-  );
+  return <Drawer open={open} title={title} onClose={onClose} width="980px">{children}</Drawer>;
 }
 
 export default function FormFieldsScreen({ embedded = false }) {
@@ -721,12 +709,10 @@ export default function FormFieldsScreen({ embedded = false }) {
             </div>
           </div>
 
-          {loading ? <div className="bp-muted" style={{ padding: 14 }}>Loading...</div> : null}
+          {loading ? <div className="bp-state-card bp-state-card--inline">Loading fields...</div> : null}
           {!loading && err ? <div className="bp-alert bp-alert-error" style={{ margin: 14 }}>{err}</div> : null}
           {!loading && !err && filtered.length === 0 ? (
-            <div className="bp-muted" style={{ padding: 14 }}>
-              No fields yet. Create one to get started.
-            </div>
+            <div className="bp-state-card bp-state-card--inline">No fields yet. Create one to get started.</div>
           ) : null}
 
           {!loading && filtered.length > 0 ? (
@@ -816,15 +802,18 @@ export default function FormFieldsScreen({ embedded = false }) {
         <div className="bp-ff-right">
           {selectedId === 0 ? (
             <div className="bp-card bp-ff-empty">
-              <div className="bp-section-title">Select a field</div>
-              <div className="bp-muted bp-text-sm" style={{ marginTop: 6 }}>
-                Pick a field from the left, or create a new one.
-              </div>
-                <div style={{ marginTop: 12 }}>
-                  <button className="bp-btn bp-btn-primary" type="button" onClick={openCreate}>
-                    + Add field
-                  </button>
-                  
+              <div className="bp-state-card bp-state-card--soft">
+                <div>
+                  <div className="bp-section-title">Select a field</div>
+                  <div className="bp-muted bp-text-sm" style={{ marginTop: 6 }}>
+                    Pick a field from the left, or create a new one.
+                  </div>
+                  <div style={{ marginTop: 12 }}>
+                    <button className="bp-btn bp-btn-primary" type="button" onClick={openCreate}>
+                      + Add field
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
            ) : (

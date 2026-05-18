@@ -2,15 +2,30 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { bpFetch } from "../api/client";
 import { bpEmit, bpOn } from "../lib/bpEvents";
 import BookingDrawer from "../components/BookingDrawer";
+import ProContextCard from "../components/ProContextCard";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import listPlugin from "@fullcalendar/list";
 import interactionPlugin from "@fullcalendar/interaction";
 
+const SCHEDULE_DAY_KEYS = ["1", "2", "3", "4", "5", "6", "7"];
+const DEFAULT_VISIBLE_START_MINUTES = 8 * 60;
+const DEFAULT_VISIBLE_END_MINUTES = 18 * 60;
+
 function pad(n){ return String(n).padStart(2, "0"); }
 function ymd(d){ return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
 function addDays(date, days){ const d = new Date(date); d.setDate(d.getDate()+days); return d; }
+function formatClock(value){
+  if (!value) return "";
+  if (typeof value === "string") {
+    const match = value.match(/(\d{2}:\d{2})/);
+    if (match) return match[1];
+  }
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
 function startOfWeek(date){
   const d = new Date(date);
   const day = d.getDay();
@@ -19,6 +34,102 @@ function startOfWeek(date){
   return d;
 }
 function formatDateTime(d){ return `${ymd(d)} ${pad(d.getHours())}:${pad(d.getMinutes())}:00`; }
+function clamp(n, min, max){ return Math.max(min, Math.min(max, n)); }
+function timeToMinutes(value){
+  if (!value || typeof value !== "string") return null;
+  const match = value.trim().match(/^(\d{2}):(\d{2})/);
+  if (!match) return null;
+  const hours = Number.parseInt(match[1], 10);
+  const minutes = Number.parseInt(match[2], 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  if (hours < 0 || hours > 24 || minutes < 0 || minutes > 59) return null;
+  if (hours === 24 && minutes !== 0) return null;
+  return (hours * 60) + minutes;
+}
+function normalizeSlotMinutes(value){
+  const parsed = Number.parseInt(value, 10);
+  if (Number.isNaN(parsed)) return 30;
+  return clamp(parsed, 5, 120);
+}
+function roundDownToStep(value, step){
+  return Math.floor(value / step) * step;
+}
+function roundUpToStep(value, step){
+  return Math.ceil(value / step) * step;
+}
+function minutesToFcTime(totalMinutes){
+  const safeMinutes = clamp(Math.round(totalMinutes), 0, 24 * 60);
+  const hours = Math.floor(safeMinutes / 60);
+  const minutes = safeMinutes % 60;
+  return `${pad(hours)}:${pad(minutes)}:00`;
+}
+function scheduleDayToCalendarDay(dayKey){
+  const numeric = Number.parseInt(dayKey, 10);
+  if (Number.isNaN(numeric)) return null;
+  return numeric % 7;
+}
+function buildCalendarTiming(schedule, settings, events){
+  const slotMinutes = normalizeSlotMinutes(settings?.slot_interval_minutes);
+  let earliest = Number.POSITIVE_INFINITY;
+  let latest = Number.NEGATIVE_INFINITY;
+  const businessHours = [];
+
+  for (const dayKey of SCHEDULE_DAY_KEYS) {
+    const calendarDay = scheduleDayToCalendarDay(dayKey);
+    const intervals = Array.isArray(schedule?.[dayKey]) ? schedule[dayKey] : [];
+
+    for (const interval of intervals) {
+      if (interval?.is_enabled === false) continue;
+
+      const startMinutes = timeToMinutes(interval?.start_time || "");
+      const endMinutes = timeToMinutes(interval?.end_time || "");
+      if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) continue;
+
+      earliest = Math.min(earliest, startMinutes);
+      latest = Math.max(latest, endMinutes);
+
+      if (calendarDay !== null) {
+        businessHours.push({
+          daysOfWeek: [calendarDay],
+          startTime: minutesToFcTime(startMinutes),
+          endTime: minutesToFcTime(endMinutes),
+        });
+      }
+    }
+  }
+
+  if (!Number.isFinite(earliest) || !Number.isFinite(latest)) {
+    for (const event of events || []) {
+      const startMinutes = timeToMinutes(event?.start_time || formatClock(event?.start || ""));
+      const endMinutes = timeToMinutes(event?.end_time || formatClock(event?.end || ""));
+      if (startMinutes !== null) earliest = Math.min(earliest, startMinutes);
+      if (endMinutes !== null) {
+        latest = Math.max(latest, endMinutes);
+      } else if (startMinutes !== null) {
+        latest = Math.max(latest, startMinutes + slotMinutes);
+      }
+    }
+  }
+
+  if (!Number.isFinite(earliest) || !Number.isFinite(latest)) {
+    earliest = DEFAULT_VISIBLE_START_MINUTES;
+    latest = DEFAULT_VISIBLE_END_MINUTES;
+  }
+
+  const slotMinMinutes = roundDownToStep(Math.max(0, earliest - slotMinutes), slotMinutes);
+  let slotMaxMinutes = roundUpToStep(Math.min(24 * 60, latest + slotMinutes), slotMinutes);
+  slotMaxMinutes = Math.max(slotMaxMinutes, slotMinMinutes + (slotMinutes * 6));
+  slotMaxMinutes = Math.min(24 * 60, slotMaxMinutes);
+
+  return {
+    slotDuration: minutesToFcTime(slotMinutes),
+    snapDuration: minutesToFcTime(slotMinutes),
+    slotMinTime: minutesToFcTime(slotMinMinutes),
+    slotMaxTime: minutesToFcTime(slotMaxMinutes),
+    scrollTime: minutesToFcTime(slotMinMinutes),
+    businessHours: businessHours.length ? businessHours : false,
+  };
+}
 
 export default function CalendarScreen(){
   function fmtDate(d){
@@ -44,6 +155,10 @@ export default function CalendarScreen(){
   const [currentRange, setCurrentRange] = useState({ start: new Date(), end: addDays(new Date(), 30) });
   const [currentRangeStart, setCurrentRangeStart] = useState(new Date());
   const [currentRangeEnd, setCurrentRangeEnd] = useState(addDays(new Date(), 30));
+  const [calendarSchedule, setCalendarSchedule] = useState({
+    schedule: null,
+    settings: { slot_interval_minutes: 30, timezone: "Europe/Copenhagen" },
+  });
 
   const [filtersOpen, setFiltersOpen] = useState(false);
 
@@ -106,6 +221,31 @@ export default function CalendarScreen(){
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await bpFetch(`/admin/schedule?agent_id=${agentId || 0}`);
+        if (cancelled) return;
+        setCalendarSchedule({
+          schedule: res?.data?.schedule || null,
+          settings: res?.data?.settings || { slot_interval_minutes: 30, timezone: "Europe/Copenhagen" },
+        });
+      } catch (e) {
+        if (cancelled) return;
+        setCalendarSchedule({
+          schedule: null,
+          settings: { slot_interval_minutes: 30, timezone: "Europe/Copenhagen" },
+        });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [agentId]);
+
+  useEffect(() => {
     const onResize = () => {
       const mobile = window.innerWidth < 768;
       setIsMobile(mobile);
@@ -134,7 +274,7 @@ export default function CalendarScreen(){
       const status = (ev.status || "pending").toLowerCase();
       return {
         id: String(ev.id),
-        title: `${ev.service_name || "Service"} - ${ev.customer_name || "Customer"}`,
+        title: ev.service_name || "Service",
         start: ev.start,
         end: ev.end,
         classNames: [`bp-evt-${status}`],
@@ -142,6 +282,10 @@ export default function CalendarScreen(){
       };
     });
   }, [filteredEvents]);
+
+  const calendarTiming = useMemo(() => {
+    return buildCalendarTiming(calendarSchedule?.schedule, calendarSchedule?.settings, events);
+  }, [calendarSchedule, events]);
 
   const viewMap = {
     month: "dayGridMonth",
@@ -155,6 +299,18 @@ export default function CalendarScreen(){
     if (!api) return;
     api.changeView(viewMap[view]);
   }, [view]);
+
+  useEffect(() => {
+    if (view !== "day" && view !== "week") return;
+    const api = calendarRef.current?.getApi();
+    if (!api) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      api.scrollToTime(calendarTiming.scrollTime);
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [view, currentRangeStart, calendarTiming.scrollTime]);
 
   function handleEventClick(info){
     const id = info?.event?.id;
@@ -191,6 +347,30 @@ export default function CalendarScreen(){
     setTitle(info.view?.title || "");
     setCursor(info.start);
     loadEvents(info.start, info.end);
+  }
+
+  function renderEventContent(eventInfo){
+    const { event, timeText, view } = eventInfo;
+    const serviceName = event.extendedProps?.service_name || event.title || "Service";
+    const startTime = event.extendedProps?.start_time || formatClock(event.start);
+    const endTime = event.extendedProps?.end_time || formatClock(event.end);
+    const rangeText = startTime && endTime ? `${startTime} - ${endTime}` : timeText;
+    const isListView = view.type.startsWith("list");
+
+    if (isListView) {
+      return (
+        <div className="bp-cal-event bp-cal-event--list">
+          <div className="bp-cal-event__title">{serviceName}</div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="bp-cal-event">
+        <div className="bp-cal-event__title">{serviceName}</div>
+        <div className="bp-cal-event__time">{rangeText}</div>
+      </div>
+    );
   }
 
   async function saveHolidayFromModal(){
@@ -335,6 +515,19 @@ export default function CalendarScreen(){
         </div>
       )}
 
+      <ProContextCard
+        eyebrow="Calendar and Team Ops"
+        title="Need sync, timezone-aware scheduling, and staff-facing operations?"
+        description="The core calendar is your live board. Pro extends it into a coordinated operations surface for external calendars, remote sessions, and distributed staff."
+        bullets={[
+          "Google Calendar and Outlook / Microsoft 365 sync for booking updates.",
+          "Timezone-aware booking flows and meeting-link automation for remote sessions.",
+          "Advanced roles plus agent dashboard patterns for staff visibility and control.",
+        ]}
+        proTab="integrations"
+        primaryLabel="See Calendar Upgrade"
+      />
+
       {err ? <div className="bp-error">{err}</div> : null}
 
       <div className="bp-card bp-cal-panel">
@@ -345,10 +538,19 @@ export default function CalendarScreen(){
           initialView={viewMap[view]}
           headerToolbar={false}
           height="auto"
+          businessHours={calendarTiming.businessHours}
           editable={true}
           eventDurationEditable={false}
           eventDrop={handleEventDrop}
           eventClick={handleEventClick}
+          eventContent={renderEventContent}
+          nowIndicator={view === "day" || view === "week"}
+          scrollTime={calendarTiming.scrollTime}
+          scrollTimeReset={true}
+          slotDuration={calendarTiming.slotDuration}
+          slotMaxTime={calendarTiming.slotMaxTime}
+          slotMinTime={calendarTiming.slotMinTime}
+          snapDuration={calendarTiming.snapDuration}
           datesSet={handleDatesSet}
           events={calendarEvents}
           selectable={true}

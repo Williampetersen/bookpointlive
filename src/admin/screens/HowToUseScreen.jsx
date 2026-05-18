@@ -1,5 +1,23 @@
 import React from "react";
 
+const ADMIN_URLS = {
+  settings: "admin.php?page=pointlybooking_settings",
+  payments: "admin.php?page=pointlybooking_settings&tab=payments",
+  schedule: "admin.php?page=pointlybooking_settings&tab=schedule",
+  automation: "admin.php?page=pointlybooking_settings&tab=notifications",
+  services: "admin.php?page=pointlybooking_services",
+  agents: "admin.php?page=pointlybooking_agents",
+  calendar: "admin.php?page=pointlybooking_calendar",
+  wizard: "admin.php?page=pointlybooking_design_form",
+  formFields: "admin.php?page=pointlybooking_settings&tab=form_fields",
+  coupons: "admin.php?page=pointlybooking_settings&tab=promo_codes",
+};
+
+const VIDEO_URLS = {
+  watch: "https://www.youtube.com/watch?v=rqMzZwy_64I",
+  embed: "https://www.youtube.com/embed/rqMzZwy_64I?si=EZ_3Zbprfo2kJGcK",
+};
+
 function Code({ children }) {
   return (
     <pre
@@ -19,16 +37,29 @@ function Code({ children }) {
   );
 }
 
-function Item({ title, children }) {
+function ActionLink({ href, children, primary = false, target, rel }) {
   return (
-    <div className="bp-card" style={{ padding: 16 }}>
+    <a className={`bp-btn ${primary ? "bp-btn-primary" : ""}`.trim()} href={href} target={target} rel={rel}>
+      {children}
+    </a>
+  );
+}
+
+function GuideCard({ title, children, actions = null }) {
+  return (
+    <section className="bp-card" style={{ padding: 18 }}>
       <div className="bp-section-title" style={{ margin: 0, fontSize: 16 }}>
         {title}
       </div>
-      <div className="bp-muted" style={{ marginTop: 8, lineHeight: 1.6 }}>
+      <div className="bp-muted" style={{ marginTop: 10, lineHeight: 1.7 }}>
         {children}
       </div>
-    </div>
+      {actions ? (
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+          {actions}
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -36,100 +67,189 @@ export default function HowToUseScreen() {
   return (
     <div className="myplugin-page bp-howto">
       <main className="myplugin-content">
-      <div className="bp-page-head">
-        <div>
-          <div className="bp-h1">How to Use BookPoint</div>
-          <div className="bp-muted">Everything an admin needs after installing on a new site/device.</div>
+        <div className="bp-page-head">
+          <div>
+            <div className="bp-h1">How to Use BookPoint</div>
+            <div className="bp-muted">
+              Follow a clean setup path, publish the booking wizard, and learn the main admin flow fast.
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <ActionLink href={ADMIN_URLS.settings} primary>Open Settings</ActionLink>
+            <ActionLink href={ADMIN_URLS.wizard}>Open Booking Form</ActionLink>
+          </div>
         </div>
-      </div>
 
-      <div className="bp-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-        <Item title="1) First time setup (admin)">
-          <ol style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-            <li>Activate the plugin (Plugins -> Installed Plugins).</li>
-            <li>Open <b>BookPoint -> Settings</b> and configure your preferred defaults.</li>
-            <li>Create at least 1 <b>Service</b> (and Categories/Extras if you use them).</li>
-            <li>Create at least 1 <b>Agent</b> and connect agents to services.</li>
-            <li>Configure <b>Schedule</b> + <b>Holidays</b> so availability is correct.</li>
-            <li>(Optional) Configure <b>Payments</b> and <b>Notifications</b>.</li>
-            <li>Add the booking button to your page using the shortcode (next card).</li>
-          </ol>
-        </Item>
+        <section className="bp-card" style={{ padding: 18, marginBottom: 14 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 16,
+              alignItems: "start",
+            }}
+          >
+            <div>
+              <div className="bp-card-label">Start Here</div>
+              <div style={{ marginTop: 6, fontSize: 22, lineHeight: 1.2, fontWeight: 900, color: "#0f172a" }}>
+                Set up BookPoint and launch the booking wizard without guesswork.
+              </div>
+              <div className="bp-muted" style={{ marginTop: 10, lineHeight: 1.7 }}>
+                Best order for a new site: settings, services, agents, schedule, booking form, then publish the shortcode
+                on a page.
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+                <ActionLink href={ADMIN_URLS.services}>Create Services</ActionLink>
+                <ActionLink href={ADMIN_URLS.agents}>Create Agents</ActionLink>
+                <ActionLink href={ADMIN_URLS.schedule}>Set Schedule</ActionLink>
+              </div>
+            </div>
 
-        <Item title="2) Add the booking button (shortcode)">
-          <div>The main shortcode is:</div>
-          <Code>[pointlybooking_booking_form]</Code>
+            <div>
+              <div className="bp-card-label">Important Pages</div>
+              <div className="bp-quick-actions" style={{ marginTop: 10 }}>
+                <a className="bp-quick-link" href={ADMIN_URLS.settings}>Global settings</a>
+                <a className="bp-quick-link" href={ADMIN_URLS.wizard}>Booking wizard setup</a>
+                <a className="bp-quick-link" href={ADMIN_URLS.formFields}>Custom form fields</a>
+                <a className="bp-quick-link" href={ADMIN_URLS.automation}>Automation and reminders</a>
+                <a className="bp-quick-link" href={ADMIN_URLS.payments}>Payments</a>
+                <a className="bp-quick-link" href={ADMIN_URLS.calendar}>Calendar</a>
+              </div>
+            </div>
+          </div>
+        </section>
 
-          <div style={{ marginTop: 10 }}>
-            Change the button text:
-          </div>
-          <Code>[pointlybooking_booking_form label="Book Now"]</Code>
+        <section className="bp-card" style={{ padding: 18, marginBottom: 14 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 16,
+              alignItems: "center",
+            }}
+          >
+            <div>
+              <div className="bp-card-label">Step-by-Step Video</div>
+              <div style={{ marginTop: 6, fontSize: 22, lineHeight: 1.2, fontWeight: 900, color: "#0f172a" }}>
+                Watch the full BookPoint setup walkthrough.
+              </div>
+              <div className="bp-muted" style={{ marginTop: 10, lineHeight: 1.7 }}>
+                This video shows how to install the plugin, configure the main booking settings, build the booking form,
+                and publish the booking page on your site.
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 14 }}>
+                <ActionLink href={VIDEO_URLS.watch} primary target="_blank" rel="noreferrer">
+                  Watch on YouTube
+                </ActionLink>
+                <ActionLink href={ADMIN_URLS.wizard}>Open Booking Form</ActionLink>
+              </div>
+            </div>
 
-          <div style={{ marginTop: 10 }}>
-            If you already have your own button/link, you can trigger the wizard by adding this attribute:
+            <div>
+              <div
+                style={{
+                  position: "relative",
+                  paddingTop: "56.25%",
+                  borderRadius: 18,
+                  overflow: "hidden",
+                  background: "#0f172a",
+                  boxShadow: "0 20px 45px rgba(15, 23, 42, 0.18)",
+                }}
+              >
+                <iframe
+                  title="BookPoint setup video"
+                  src={VIDEO_URLS.embed}
+                  style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+            </div>
           </div>
-          <Code>{`data-bp-open="wizard"`}</Code>
+        </section>
 
-          <div style={{ marginTop: 10 }}>
-            Tip: You can use the shortcode on multiple pages (it opens the same booking wizard).
-          </div>
-        </Item>
+        <div className="bp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 14 }}>
+          <GuideCard
+            title="1) Recommended setup order"
+            actions={[
+              <ActionLink key="settings" href={ADMIN_URLS.settings}>Settings</ActionLink>,
+              <ActionLink key="services" href={ADMIN_URLS.services}>Services</ActionLink>,
+              <ActionLink key="agents" href={ADMIN_URLS.agents}>Agents</ActionLink>,
+            ]}
+          >
+            <ol style={{ margin: 0, paddingLeft: 18 }}>
+              <li>Open <b>BookPoint -&gt; Settings</b> and save your defaults first.</li>
+              <li>Create your <b>Services</b> and organize them if needed.</li>
+              <li>Create your <b>Agents</b> and assign services to them.</li>
+              <li>Set <b>Schedule</b> and <b>Holidays</b> so times display correctly.</li>
+              <li>Open <b>Booking Form</b> and remove any optional steps you do not want in the wizard.</li>
+              <li>Publish the shortcode on a page and test one booking from start to finish.</li>
+            </ol>
+          </GuideCard>
 
-        <Item title="3) Button customization (text + CSS)">
-          <div>
-            Customize the text using the shortcode <code>label</code>.
-          </div>
-          <div style={{ marginTop: 10 }}>
-            For colors, size, border radius, etc. use CSS in your theme (Appearance -> Customize -> Additional CSS).
-          </div>
-          <Code>{`.bp-book-btn{
-  background:#1973ff;
-  color:#fff;
-  border-radius:12px;
-  padding:12px 18px;
-}`}</Code>
-        </Item>
+          <GuideCard
+            title="2) Publish the booking wizard"
+            actions={[
+              <ActionLink key="wizard" href={ADMIN_URLS.wizard} primary>Open Booking Form</ActionLink>,
+            ]}
+          >
+            <div>Add this shortcode to any page where you want customers to open the booking wizard:</div>
+            <Code>[pointlybooking_booking_form]</Code>
 
-        <Item title="4) Skip steps / reduce the wizard">
-          <div>
-            Go to <b>BookPoint -> Booking Form Designer</b> and turn off optional steps you do not need (for example: Location,
-            Category, Extras, Payment).
-          </div>
-          <div style={{ marginTop: 10 }}>
-            Note: Some steps are required to create a booking (Service, Agent, Date &amp; Time, Customer, Review, Confirmation).
-          </div>
-          <div style={{ marginTop: 10 }}>
-            You can also customize: step titles/subtitles, step images, help phone, and the wizard primary color.
-          </div>
-        </Item>
+            <div style={{ marginTop: 12 }}>
+              If you want different button text:
+            </div>
+            <Code>[pointlybooking_booking_form label="Book Now"]</Code>
 
-        <Item title="5) Custom fields (Form Fields)">
-          <div>
-            Open <b>BookPoint -> Form Fields</b> to add/remove custom fields (customer + booking) and mark fields as required.
-          </div>
-          <div style={{ marginTop: 10 }}>
-            These fields show in the wizard and are validated before a booking is created.
-          </div>
-        </Item>
+            <div style={{ marginTop: 12 }}>
+              After publishing the page, test the full customer flow yourself and confirm the wizard opens, moves through
+              steps cleanly, and creates the booking.
+            </div>
+          </GuideCard>
 
-        <Item title="6) Customer Portal page (optional)">
-          <div>
-            Create a page called <b>My Bookings</b> (or any name) and add:
-          </div>
-          <Code>[pointlybooking_customer_portal]</Code>
-          <div style={{ marginTop: 10 }}>
-            Customers can enter their email, verify, and view their bookings.
-          </div>
-        </Item>
+          <GuideCard
+            title="3) Make the wizard easier for customers"
+            actions={[
+              <ActionLink key="wizard" href={ADMIN_URLS.wizard}>Booking Form</ActionLink>,
+              <ActionLink key="fields" href={ADMIN_URLS.formFields}>Form Fields</ActionLink>,
+            ]}
+          >
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <li>Use <b>Booking Form</b> to hide steps you do not need, such as Location, Category, Extras, or Payment.</li>
+              <li>Edit step titles, helper text, and presentation so the wizard matches your business flow.</li>
+              <li>Use <b>Form Fields</b> to add only the customer questions you actually need.</li>
+              <li>Keep the booking flow short. Fewer fields and fewer steps usually convert better.</li>
+            </ul>
+          </GuideCard>
 
-        <Item title="7) Quick troubleshooting">
-          <ul style={{ margin: "8px 0 0", paddingLeft: 18 }}>
-            <li>If the wizard does not open: confirm the page contains <code>[pointlybooking_booking_form]</code> and the site is not blocking JS.</li>
-            <li>If no times show: confirm Agent schedule + Holidays, and that the service has at least 1 active agent.</li>
-            <li>If payments are missing: enable methods in Settings and verify keys (Stripe/PayPal/WooCommerce).</li>
-          </ul>
-        </Item>
-      </div>
+          <GuideCard
+            title="4) Payments, reminders, and optional extras"
+            actions={[
+              <ActionLink key="payments" href={ADMIN_URLS.payments}>Payments</ActionLink>,
+              <ActionLink key="automation" href={ADMIN_URLS.automation}>Automation</ActionLink>,
+              <ActionLink key="coupons" href={ADMIN_URLS.coupons}>Coupons</ActionLink>,
+            ]}
+          >
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <li>Enable payment methods in <b>Settings -&gt; Payments</b> if you want online checkout.</li>
+              <li>Use <b>Automation</b> for reminders, email flows, and follow-up behavior.</li>
+              <li>Use <b>Coupons</b> if you run discounts or promotional campaigns.</li>
+              <li>If you want a customer self-service area, create a page with this shortcode:</li>
+            </ul>
+            <Code>[pointlybooking_customer_portal]</Code>
+          </GuideCard>
+
+          <GuideCard title="5) Quick troubleshooting">
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              <li>If the wizard does not open, confirm the page contains <code>[pointlybooking_booking_form]</code>.</li>
+              <li>If no times appear, make sure the service has an active agent and the schedule is configured.</li>
+              <li>If payments are missing, recheck your keys and enabled methods in <b>Payments</b>.</li>
+              <li>If custom fields do not show, confirm they were added in <b>Form Fields</b> and saved correctly.</li>
+              <li>If bookings look correct in the wizard but not in admin, review the <b>Calendar</b> and status flow after a test booking.</li>
+            </ul>
+          </GuideCard>
+        </div>
       </main>
     </div>
   );

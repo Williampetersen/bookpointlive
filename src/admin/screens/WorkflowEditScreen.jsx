@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
 import SmartVariablesDrawer from "../components/SmartVariablesDrawer";
+import { Drawer } from "../ui/Drawer";
 
 const EVENT_LABELS = {
   booking_created: "Booking Created",
   booking_updated: "Booking Updated",
   booking_confirmed: "Booking Confirmed",
   booking_cancelled: "Booking Cancelled",
+  booking_abandoned: "Booking Abandoned",
   customer_created: "Customer Created",
 };
 
@@ -144,9 +146,8 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
   const [saving, setSaving] = useState(false);
   const [actionSavingId, setActionSavingId] = useState(null);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [toast, setToast] = useState("");
   const [showVariables, setShowVariables] = useState(false);
-  const [testMessage, setTestMessage] = useState("");
   const [addType, setAddType] = useState("send_email");
 
   const actionTypes = useMemo(
@@ -162,6 +163,12 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
     loadWorkflow();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workflowId]);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timeout = window.setTimeout(() => setToast(""), 2600);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
 
   async function loadWorkflow() {
     setLoading(true);
@@ -201,7 +208,6 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
     if (!workflow) return;
     setSaving(true);
     setError("");
-    setMessage("");
     try {
       await bpFetch(`/admin/notifications/workflows/${workflowId}`, {
         method: "PUT",
@@ -215,7 +221,7 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
           time_offset_minutes: workflow.time_offset_minutes,
         },
       });
-      setMessage("Workflow saved.");
+      setToast("Workflow saved.");
       onSaved?.();
       await loadWorkflow();
     } catch (err) {
@@ -287,7 +293,6 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
   async function saveAction(action) {
     setActionSavingId(action.id);
     setError("");
-    setTestMessage("");
     try {
       await bpFetch(`/admin/notifications/actions/${action.id}`, {
         method: "PUT",
@@ -297,7 +302,7 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
           config: action.config,
         },
       });
-      setMessage("Action saved.");
+      setToast("Action saved.");
       onSaved?.();
       await loadWorkflow();
     } catch (err) {
@@ -312,7 +317,7 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
     setError("");
     try {
       await bpFetch(`/admin/notifications/actions/${actionId}`, { method: "DELETE" });
-      setMessage("Action removed.");
+      setToast("Action removed.");
       onSaved?.();
       await loadWorkflow();
     } catch (err) {
@@ -322,11 +327,10 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
   }
 
   async function testAction(actionId) {
-    setTestMessage("");
     setError("");
     try {
       await bpFetch(`/admin/notifications/actions/${actionId}/test`, { method: "POST" });
-      setTestMessage("Test action triggered using latest booking.");
+      setToast("Test action triggered using latest booking.");
     } catch (err) {
       console.error(err);
       setError(err.message || "Test failed.");
@@ -344,7 +348,7 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
           config: getDefaultConfig(addType, actionTypes),
         },
       });
-      setMessage("Action added.");
+      setToast("Action added.");
       onSaved?.();
       await loadWorkflow();
     } catch (err) {
@@ -353,222 +357,209 @@ export default function WorkflowEditScreen({ workflowId, onClose, onSaved }) {
     }
   }
 
-  if (loading || !workflow) {
-    return (
-      <div className="bp-card" style={{ margin: 14 }}>
-        Loading workflow...
-      </div>
-    );
-  }
-
-  const conditions = normalizeConditions(workflow.conditions);
+  const drawerTitle = workflow?.name || `Workflow #${workflowId || ""}`.trim() || "Workflow editor";
+  const conditions = normalizeConditions(workflow?.conditions);
+  const headerActions = workflow ? (
+    <button type="button" className="bp-btn bp-btn-ghost" onClick={() => setShowVariables(true)}>
+      Smart variables
+    </button>
+  ) : null;
 
   return (
     <>
-      <div className="bp-drawer-head">
-        <div>
-          <div className="bp-drawer-title">{workflow.name || `Workflow #${workflow.id}`}</div>
-          <div className="bp-muted">Configure events, conditions, delays, and actions.</div>
-        </div>
-        <div style={{ display: "flex", gap: 10 }}>
-          <button className="bp-btn bp-btn-ghost" onClick={() => setShowVariables(true)}>
-            Smart variables
-          </button>
-          <button className="bp-top-btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-      <div className="bp-drawer-body">
-        {error && <div className="bp-error">{error}</div>}
-        {message && (
-          <div className="bp-success" style={{ marginBottom: 12 }}>
-            {message}
-          </div>
-        )}
-        {testMessage && (
-          <div className="bp-success" style={{ marginBottom: 12 }}>
-            {testMessage}
-          </div>
-        )}
+      <Drawer
+        open
+        title={drawerTitle}
+        subtitle="Configure events, conditions, delays, and actions."
+        onClose={onClose}
+        width="940px"
+        headerActions={headerActions}
+      >
+        <div className="bp-workflow-editor">
+          {loading ? <div className="bp-card bp-workflow-editor__loading">Loading workflow...</div> : null}
+          {!loading && !workflow ? <div className="bp-error">{error || "Failed to load workflow."}</div> : null}
+          {!loading && workflow ? (
+            <>
+              {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
+              {error ? <div className="bp-error">{error}</div> : null}
 
-        <div className="bp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
-          <div className="bp-settings-field">
-            <label className="bp-label">Workflow name</label>
-            <input className="bp-input" value={workflow.name || ""} onChange={(event) => setWorkflow({ ...workflow, name: event.target.value })} />
-          </div>
-          <div className="bp-settings-field">
-            <label className="bp-label">Event</label>
-            <select className="bp-input" value={workflow.event_key || "booking_created"} onChange={(event) => setWorkflow({ ...workflow, event_key: event.target.value })}>
-              {eventOptions.map((eventKey) => (
-                <option key={eventKey} value={eventKey}>
-                  {EVENT_LABELS[eventKey] || eventKey}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="bp-settings-field">
-            <label className="bp-label">Status</label>
-            <select className="bp-input" value={workflow.status || "active"} onChange={(event) => setWorkflow({ ...workflow, status: event.target.value })}>
-              <option value="active">Active</option>
-              <option value="disabled">Disabled</option>
-            </select>
-          </div>
-          <div className="bp-settings-field">
-            <label className="bp-label">Conditional</label>
-            <label className="bp-check">
-              <input type="checkbox" checked={!!workflow.is_conditional} onChange={(event) => setWorkflow({ ...workflow, is_conditional: event.target.checked })} />
-              Only trigger when rules match
-            </label>
-          </div>
-          <div className="bp-settings-field">
-            <label className="bp-label">Time offset</label>
-            <label className="bp-check">
-              <input type="checkbox" checked={!!workflow.has_time_offset} onChange={(event) => setWorkflow({ ...workflow, has_time_offset: event.target.checked })} />
-              Delay actions
-            </label>
-          </div>
-          {workflow.has_time_offset ? (
-            <div className="bp-settings-field">
-              <label className="bp-label">Delay (minutes)</label>
-              <input
-                type="number"
-                className="bp-input"
-                value={workflow.time_offset_minutes || 0}
-                min="0"
-                onChange={(event) => setWorkflow({ ...workflow, time_offset_minutes: Math.max(0, Number(event.target.value)) })}
-              />
-            </div>
+              <div className="bp-grid bp-workflow-editor__formGrid">
+                <div className="bp-settings-field">
+                  <label className="bp-label">Workflow name</label>
+                  <input className="bp-input" value={workflow.name || ""} onChange={(event) => setWorkflow({ ...workflow, name: event.target.value })} />
+                </div>
+                <div className="bp-settings-field">
+                  <label className="bp-label">Event</label>
+                  <select className="bp-input" value={workflow.event_key || "booking_created"} onChange={(event) => setWorkflow({ ...workflow, event_key: event.target.value })}>
+                    {eventOptions.map((eventKey) => (
+                      <option key={eventKey} value={eventKey}>
+                        {EVENT_LABELS[eventKey] || eventKey}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="bp-settings-field">
+                  <label className="bp-label">Status</label>
+                  <select className="bp-input" value={workflow.status || "active"} onChange={(event) => setWorkflow({ ...workflow, status: event.target.value })}>
+                    <option value="active">Active</option>
+                    <option value="disabled">Disabled</option>
+                  </select>
+                </div>
+                <div className="bp-settings-field">
+                  <label className="bp-label">Conditional</label>
+                  <label className="bp-check">
+                    <input type="checkbox" checked={!!workflow.is_conditional} onChange={(event) => setWorkflow({ ...workflow, is_conditional: event.target.checked })} />
+                    Only trigger when rules match
+                  </label>
+                </div>
+                <div className="bp-settings-field">
+                  <label className="bp-label">Time offset</label>
+                  <label className="bp-check">
+                    <input type="checkbox" checked={!!workflow.has_time_offset} onChange={(event) => setWorkflow({ ...workflow, has_time_offset: event.target.checked })} />
+                    Delay actions
+                  </label>
+                </div>
+                {workflow.has_time_offset ? (
+                  <div className="bp-settings-field">
+                    <label className="bp-label">Delay (minutes)</label>
+                    <input
+                      type="number"
+                      className="bp-input"
+                      value={workflow.time_offset_minutes || 0}
+                      min="0"
+                      onChange={(event) => setWorkflow({ ...workflow, time_offset_minutes: Math.max(0, Number(event.target.value)) })}
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              {workflow.is_conditional ? (
+                <div className="bp-card bp-workflow-editor__conditions">
+                  <div className="bp-workflow-editor__conditionsHead">
+                    <div className="bp-section-title">Conditions</div>
+                    <select
+                      className="bp-input bp-workflow-editor__conditionsMatch"
+                      value={conditions.match}
+                      onChange={(event) => setWorkflow({ ...workflow, conditions: { ...conditions, match: event.target.value } })}
+                    >
+                      <option value="all">Match all</option>
+                      <option value="any">Match any</option>
+                    </select>
+                  </div>
+                  <div className="bp-workflow-editor__conditionsList">
+                    {conditions.rules.map((rule, index) => (
+                      <div key={index} className="bp-grid bp-workflow-editor__conditionRow">
+                        <div className="bp-settings-field">
+                          <label className="bp-label">Field</label>
+                          <select className="bp-input" value={rule.field} onChange={(event) => updateCondition(index, "field", event.target.value)}>
+                            {CONDITION_FIELDS.map((field) => (
+                              <option key={field.value} value={field.value}>
+                                {field.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="bp-settings-field">
+                          <label className="bp-label">Operator</label>
+                          <select className="bp-input" value={rule.operator} onChange={(event) => updateCondition(index, "operator", event.target.value)}>
+                            {CONDITION_OPERATORS.map((operator) => (
+                              <option key={operator.value} value={operator.value}>
+                                {operator.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="bp-settings-field">
+                          <label className="bp-label">Value</label>
+                          <input className="bp-input" value={rule.value || ""} onChange={(event) => updateCondition(index, "value", event.target.value)} />
+                        </div>
+                        <button className="bp-chip bp-workflow-editor__conditionRemove" type="button" onClick={() => removeCondition(index)}>
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                    <button className="bp-btn" type="button" onClick={addCondition}>
+                      + Add condition
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="bp-settings-actions bp-workflow-editor__toolbar">
+                <button className="bp-btn bp-btn-primary" onClick={saveWorkflow} disabled={saving}>
+                  {saving ? "Saving..." : "Save workflow"}
+                </button>
+                <select className="bp-input bp-workflow-editor__toolbarSelect" value={addType} onChange={(event) => setAddType(event.target.value)}>
+                  {actionTypeKeys.map((type) => (
+                    <option key={type} value={type}>
+                      {actionTypes[type]?.label || type}
+                    </option>
+                  ))}
+                </select>
+                <button className="bp-btn" onClick={addAction}>
+                  + Add action
+                </button>
+              </div>
+
+              <div className="bp-workflow-editor__actionsList">
+                {actions.map((action) => {
+                  const currentType = actionTypes[action.type] ? action.type : "send_email";
+                  const fields = actionTypes[currentType]?.fields || FALLBACK_ACTION_TYPES.send_email.fields;
+                  return (
+                    <div key={action.id} className="bp-card bp-workflow-editor__actionCard">
+                      <div className="bp-workflow-editor__actionHead">
+                        <div className="bp-workflow-editor__actionMeta">
+                          <div className="bp-card-label bp-workflow-editor__actionLabel">Action #{action.id}</div>
+                          <select className="bp-input bp-workflow-editor__actionType" value={currentType} onChange={(event) => changeActionType(action.id, event.target.value)}>
+                            {actionTypeKeys.map((type) => (
+                              <option key={type} value={type}>
+                                {actionTypes[type]?.label || type}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="bp-row-actions bp-workflow-editor__actionControls">
+                          <select
+                            className="bp-input bp-workflow-editor__actionStatus"
+                            value={action.status === "disabled" ? "disabled" : "active"}
+                            onChange={(event) => setActions((prev) => prev.map((item) => (item.id === action.id ? { ...item, status: event.target.value } : item)))}
+                          >
+                            <option value="active">Active</option>
+                            <option value="disabled">Disabled</option>
+                          </select>
+                          <button className="bp-chip" onClick={() => saveAction(action)} disabled={actionSavingId === action.id}>
+                            {actionSavingId === action.id ? "Saving..." : "Save"}
+                          </button>
+                          <button className="bp-chip" onClick={() => testAction(action.id)}>
+                            Test
+                          </button>
+                          <button className="bp-chip" onClick={() => deleteAction(action.id)}>
+                            Remove
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="bp-grid bp-workflow-editor__actionFields">
+                        {fields
+                          .filter((field) => field.type !== "textarea" && field.type !== "checkbox")
+                          .map((field) => (
+                            <FieldInput key={field.key} field={field} action={action} onChange={(key, value) => updateActionField(action.id, key, value)} />
+                          ))}
+                      </div>
+                      {fields
+                        .filter((field) => field.type === "textarea" || field.type === "checkbox")
+                        .map((field) => (
+                          <FieldInput key={field.key} field={field} action={action} onChange={(key, value) => updateActionField(action.id, key, value)} />
+                        ))}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
           ) : null}
         </div>
-
-        {workflow.is_conditional ? (
-          <div className="bp-card" style={{ marginTop: 12 }}>
-            <div className="bp-row" style={{ marginBottom: 10 }}>
-              <div className="bp-section-title">Conditions</div>
-              <select
-                className="bp-input"
-                style={{ maxWidth: 180 }}
-                value={conditions.match}
-                onChange={(event) => setWorkflow({ ...workflow, conditions: { ...conditions, match: event.target.value } })}
-              >
-                <option value="all">Match all</option>
-                <option value="any">Match any</option>
-              </select>
-            </div>
-            <div style={{ display: "grid", gap: 10 }}>
-              {conditions.rules.map((rule, index) => (
-                <div key={index} className="bp-grid" style={{ gridTemplateColumns: "1fr 1fr 1fr auto", alignItems: "end" }}>
-                  <div className="bp-settings-field">
-                    <label className="bp-label">Field</label>
-                    <select className="bp-input" value={rule.field} onChange={(event) => updateCondition(index, "field", event.target.value)}>
-                      {CONDITION_FIELDS.map((field) => (
-                        <option key={field.value} value={field.value}>
-                          {field.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="bp-settings-field">
-                    <label className="bp-label">Operator</label>
-                    <select className="bp-input" value={rule.operator} onChange={(event) => updateCondition(index, "operator", event.target.value)}>
-                      {CONDITION_OPERATORS.map((operator) => (
-                        <option key={operator.value} value={operator.value}>
-                          {operator.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="bp-settings-field">
-                    <label className="bp-label">Value</label>
-                    <input className="bp-input" value={rule.value || ""} onChange={(event) => updateCondition(index, "value", event.target.value)} />
-                  </div>
-                  <button className="bp-chip" type="button" onClick={() => removeCondition(index)}>
-                    Remove
-                  </button>
-                </div>
-              ))}
-              <button className="bp-btn" type="button" onClick={addCondition}>
-                + Add condition
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="bp-settings-actions" style={{ marginTop: 12 }}>
-          <button className="bp-btn bp-btn-primary" onClick={saveWorkflow} disabled={saving}>
-            {saving ? "Saving..." : "Save workflow"}
-          </button>
-          <select className="bp-input" style={{ maxWidth: 240 }} value={addType} onChange={(event) => setAddType(event.target.value)}>
-            {actionTypeKeys.map((type) => (
-              <option key={type} value={type}>
-                {actionTypes[type]?.label || type}
-              </option>
-            ))}
-          </select>
-          <button className="bp-btn" onClick={addAction}>
-            + Add action
-          </button>
-        </div>
-
-        <div style={{ marginTop: 16 }}>
-          {actions.map((action) => {
-            const currentType = actionTypes[action.type] ? action.type : "send_email";
-            const fields = actionTypes[currentType]?.fields || FALLBACK_ACTION_TYPES.send_email.fields;
-            return (
-              <div key={action.id} className="bp-card" style={{ marginBottom: 12 }}>
-                <div className="bp-row">
-                  <div>
-                    <div className="bp-card-label" style={{ marginBottom: 6 }}>
-                      Action #{action.id}
-                    </div>
-                    <select className="bp-input" value={currentType} onChange={(event) => changeActionType(action.id, event.target.value)}>
-                      {actionTypeKeys.map((type) => (
-                        <option key={type} value={type}>
-                          {actionTypes[type]?.label || type}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="bp-row-actions">
-                    <select
-                      className="bp-input"
-                      value={action.status === "disabled" ? "disabled" : "active"}
-                      onChange={(event) => setActions((prev) => prev.map((item) => (item.id === action.id ? { ...item, status: event.target.value } : item)))}
-                    >
-                      <option value="active">Active</option>
-                      <option value="disabled">Disabled</option>
-                    </select>
-                    <button className="bp-chip" onClick={() => saveAction(action)} disabled={actionSavingId === action.id}>
-                      {actionSavingId === action.id ? "Saving..." : "Save"}
-                    </button>
-                    <button className="bp-chip" onClick={() => testAction(action.id)}>
-                      Test
-                    </button>
-                    <button className="bp-chip" onClick={() => deleteAction(action.id)}>
-                      Remove
-                    </button>
-                  </div>
-                </div>
-
-                <div className="bp-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", marginTop: 12 }}>
-                  {fields
-                    .filter((field) => field.type !== "textarea" && field.type !== "checkbox")
-                    .map((field) => (
-                      <FieldInput key={field.key} field={field} action={action} onChange={(key, value) => updateActionField(action.id, key, value)} />
-                    ))}
-                </div>
-                {fields
-                  .filter((field) => field.type === "textarea" || field.type === "checkbox")
-                  .map((field) => (
-                    <FieldInput key={field.key} field={field} action={action} onChange={(key, value) => updateActionField(action.id, key, value)} />
-                  ))}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-      <SmartVariablesDrawer eventKey={workflow.event_key || "booking_created"} open={showVariables} onClose={() => setShowVariables(false)} />
+      </Drawer>
+      <SmartVariablesDrawer eventKey={workflow?.event_key || "booking_created"} open={showVariables} onClose={() => setShowVariables(false)} />
     </>
   );
 }

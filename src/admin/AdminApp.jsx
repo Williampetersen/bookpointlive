@@ -1,35 +1,96 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import Shell from "./layout/Shell";
 
-// Screens
-import DashboardScreen from "./screens/DashboardScreen";
-import BookingsScreen from "./screens/BookingsScreen";
-import BookingEditScreen from "./screens/BookingEditScreen";
-import FormFieldsScreen from "./screens/FormFieldsScreen";
-import ServicesScreen from "./screens/ServicesScreen";
-import ServicesEditScreen from "./screens/ServicesEditScreen";
-import CategoriesScreen from "./screens/CategoriesScreen";
-import CategoriesEditScreen from "./screens/CategoriesEditScreen";
-import ExtrasScreen from "./screens/ExtrasScreen";
-import ExtrasEditScreen from "./screens/ExtrasEditScreen";
-import PromoCodesScreen from "./screens/PromoCodesScreen";
-import CalendarScreen from "./screens/CalendarScreen";
-import ScheduleScreen from "./screens/ScheduleScreen";
-import HolidaysScreen from "./screens/HolidaysScreen";
-import LocationsScreen from "./screens/LocationsScreen";
-import LocationsEditScreen from "./screens/LocationsEditScreen";
-import LocationCategoryEditScreen from "./screens/LocationCategoryEditScreen";
-import CustomersScreen from "./screens/CustomersScreen";
-import CustomersEditScreen from "./screens/CustomersEditScreen";
-import AgentsScreen from "./screens/AgentsScreen";
-import AgentsEditScreen from "./screens/AgentsEditScreen";
-import SettingsScreen from "./screens/SettingsScreen";
-import AuditScreen from "./screens/AuditScreen";
-import ToolsScreen from "./screens/ToolsScreen";
-import NotificationsScreen from "./screens/NotificationsScreen";
-import BookingFormDesignerScreen from "./screens/BookingFormDesignerScreen";
-import HowToUseScreen from "./screens/HowToUseScreen";
-import ProScreen from "./screens/ProScreen";
+const DashboardScreen = lazy(() => import("./screens/DashboardScreen"));
+const BookingsScreen = lazy(() => import("./screens/BookingsScreen"));
+const BookingEditScreen = lazy(() => import("./screens/BookingEditScreen"));
+const FormFieldsScreen = lazy(() => import("./screens/FormFieldsScreen"));
+const ServicesScreen = lazy(() => import("./screens/ServicesScreen"));
+const ServicesEditScreen = lazy(() => import("./screens/ServicesEditScreen"));
+const CategoriesScreen = lazy(() => import("./screens/CategoriesScreen"));
+const CategoriesEditScreen = lazy(() => import("./screens/CategoriesEditScreen"));
+const ExtrasScreen = lazy(() => import("./screens/ExtrasScreen"));
+const ExtrasEditScreen = lazy(() => import("./screens/ExtrasEditScreen"));
+const PromoCodesScreen = lazy(() => import("./screens/PromoCodesScreen"));
+const CalendarScreen = lazy(() => import("./screens/CalendarScreen"));
+const ScheduleScreen = lazy(() => import("./screens/ScheduleScreen"));
+const HolidaysScreen = lazy(() => import("./screens/HolidaysScreen"));
+const LocationsScreen = lazy(() => import("./screens/LocationsScreen"));
+const LocationsEditScreen = lazy(() => import("./screens/LocationsEditScreen"));
+const LocationCategoryEditScreen = lazy(() => import("./screens/LocationCategoryEditScreen"));
+const CustomersScreen = lazy(() => import("./screens/CustomersScreen"));
+const CustomersEditScreen = lazy(() => import("./screens/CustomersEditScreen"));
+const AgentsScreen = lazy(() => import("./screens/AgentsScreen"));
+const AgentsEditScreen = lazy(() => import("./screens/AgentsEditScreen"));
+const SettingsScreen = lazy(() => import("./screens/SettingsScreen"));
+const AuditScreen = lazy(() => import("./screens/AuditScreen"));
+const ToolsScreen = lazy(() => import("./screens/ToolsScreen"));
+const NotificationsScreen = lazy(() => import("./screens/NotificationsScreen"));
+const BookingFormDesignerScreen = lazy(() => import("./screens/BookingFormDesignerScreen"));
+const HowToUseScreen = lazy(() => import("./screens/HowToUseScreen"));
+const ProScreen = lazy(() => import("./screens/ProScreen"));
+
+const SCREEN_COMPONENTS = {
+  dashboard: DashboardScreen,
+  bookings: BookingsScreen,
+  "bookings-edit": BookingEditScreen,
+  "form-fields": FormFieldsScreen,
+  services: ServicesScreen,
+  "services-edit": ServicesEditScreen,
+  categories: CategoriesScreen,
+  "categories-edit": CategoriesEditScreen,
+  extras: ExtrasScreen,
+  "extras-edit": ExtrasEditScreen,
+  promo: PromoCodesScreen,
+  calendar: CalendarScreen,
+  schedule: ScheduleScreen,
+  holidays: HolidaysScreen,
+  locations: LocationsScreen,
+  "locations-edit": LocationsEditScreen,
+  "location-categories-edit": LocationCategoryEditScreen,
+  customers: CustomersScreen,
+  "customers-edit": CustomersEditScreen,
+  agents: AgentsScreen,
+  "agents-edit": AgentsEditScreen,
+  settings: SettingsScreen,
+  audit: AuditScreen,
+  tools: ToolsScreen,
+  notifications: NotificationsScreen,
+  "design-form": BookingFormDesignerScreen,
+  "how-to": HowToUseScreen,
+  pro: ProScreen,
+};
+
+const SCREEN_LOADING_LABELS = {
+  dashboard: "dashboard",
+  bookings: "bookings",
+  "bookings-edit": "booking editor",
+  "form-fields": "form fields",
+  services: "services",
+  "services-edit": "service editor",
+  categories: "categories",
+  "categories-edit": "category editor",
+  extras: "extras",
+  "extras-edit": "extra editor",
+  promo: "promo codes",
+  calendar: "calendar",
+  schedule: "schedule",
+  holidays: "holidays",
+  locations: "locations",
+  "locations-edit": "location editor",
+  "location-categories-edit": "location categories",
+  customers: "customers",
+  "customers-edit": "customer editor",
+  agents: "agents",
+  "agents-edit": "agent editor",
+  settings: "settings",
+  audit: "audit log",
+  tools: "tools",
+  notifications: "notifications",
+  "design-form": "booking form designer",
+  "how-to": "how-to guides",
+  pro: "pro center",
+};
 
 function resolveScreen(page) {
   switch(page){
@@ -89,6 +150,7 @@ function resolveScreen(page) {
 export default function AdminApp() {
   const page = window.pointlybooking_ADMIN?.page || "pointlybooking_dashboard";
   const screen = useMemo(() => resolveScreen(page), [page]);
+  const ScreenComponent = SCREEN_COMPONENTS[screen] || DashboardScreen;
 
   const [theme, setTheme] = useState("light");
 
@@ -108,39 +170,19 @@ export default function AdminApp() {
       onToggleTheme={toggleTheme}
       active={screen}
     >
-      {screen === "dashboard" ? <DashboardScreen /> : null}
-      {screen === "bookings" ? <BookingsScreen /> : null}
-      {screen === "bookings-edit" ? <BookingEditScreen /> : null}
-      {screen === "form-fields" ? <FormFieldsScreen /> : null}
-      {screen === "services" ? <ServicesScreen /> : null}
-      {screen === "services-edit" ? <ServicesEditScreen /> : null}
-      {screen === "categories" ? <CategoriesScreen /> : null}
-      {screen === "categories-edit" ? <CategoriesEditScreen /> : null}
-      {screen === "extras" ? <ExtrasScreen /> : null}
-      {screen === "extras-edit" ? <ExtrasEditScreen /> : null}
-      {screen === "promo" ? <PromoCodesScreen /> : null}
-      {screen === "locations" ? <LocationsScreen /> : null}
-      {screen === "locations-edit" ? <LocationsEditScreen /> : null}
-      {screen === "location-categories-edit" ? <LocationCategoryEditScreen /> : null}
-      {screen === "customers" ? <CustomersScreen /> : null}
-      {screen === "customers-edit" ? <CustomersEditScreen /> : null}
-      {screen === "agents" ? <AgentsScreen /> : null}
-      {screen === "agents-edit" ? <AgentsEditScreen /> : null}
-      {screen === "settings" ? <SettingsScreen /> : null}
-      {screen === "audit" ? <AuditScreen /> : null}
-      {screen === "tools" ? <ToolsScreen /> : null}
-      {screen === "notifications" ? <NotificationsScreen /> : null}
-      {screen === "calendar" ? <CalendarScreen /> : null}
-      {screen === "schedule" ? <ScheduleScreen /> : null}
-      {screen === "holidays" ? <HolidaysScreen /> : null}
-      {screen === "design-form" ? <BookingFormDesignerScreen /> : null}
-      {screen === "how-to" ? <HowToUseScreen /> : null}
-      {screen === "pro" ? <ProScreen /> : null}
+      <Suspense fallback={<ScreenLoadingState screen={screen} />}>
+        <ScreenComponent />
+      </Suspense>
     </Shell>
   );
 }
 
-function ComingSoon({ title }){
+function ScreenLoadingState({ screen }) {
+  const label = SCREEN_LOADING_LABELS[screen] || "workspace";
+  return <div className="bp-state-card">Loading {label}...</div>;
+}
+
+function ComingSoon({ title }) {
   return (
     <div className="bp-card">
       <div className="bp-card-label">Page</div>

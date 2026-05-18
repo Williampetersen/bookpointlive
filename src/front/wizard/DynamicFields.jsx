@@ -14,6 +14,11 @@ function optionValue(op) {
   return String(op);
 }
 
+function buildInputId(scope, id) {
+  const raw = scope ? `${scope}-${id}` : String(id || '');
+  return `bp-field-${raw}`.replace(/[^a-zA-Z0-9_-]+/g, '-');
+}
+
 export default function DynamicFields({ defs = [], layout = [], values, onChange, scope }) {
   const ordered = layout
     .map((l) => ({ layout: l, def: defs.find((d) => normalizeId(d) === l.id) }))
@@ -21,7 +26,7 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
 
   const setVal = (id, v) => {
     const key = scope ? `${scope}.${id}` : id;
-    onChange({ ...(values || {}), [key]: v });
+    onChange(key, v);
   };
 
   return (
@@ -31,10 +36,11 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
         const required = l.required ?? !!(def.is_required ?? def.required);
         const width = l.width === 'half' ? 'half' : 'full';
         const key = scope ? `${scope}.${id}` : id;
+        const inputId = buildInputId(scope, id);
         const v = (values || {})[key] ?? '';
 
         const label = (
-          <label className="bp-label">
+          <label className="bp-label" htmlFor={inputId}>
             {def.label} {required ? <span className="bp-req">*</span> : null}
           </label>
         );
@@ -44,6 +50,8 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
             <div className={`bp-field bp-${width}`} key={key}>
               {label}
               <textarea
+                id={inputId}
+                name={key}
                 className="bp-textarea"
                 placeholder={def.placeholder || ''}
                 value={v}
@@ -59,6 +67,8 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
             <div className={`bp-field bp-${width}`} key={key}>
               {label}
               <select
+                id={inputId}
+                name={key}
                 className="bp-select"
                 value={v}
                 onChange={(e) => setVal(id, e.target.value)}
@@ -77,12 +87,14 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
         if (def.type === 'checkbox') {
           return (
             <div className={`bp-field bp-${width}`} key={key}>
-              <label className="bp-checkbox-row">
-                <input
-                  type="checkbox"
-                  checked={!!v}
-                  onChange={(e) => setVal(id, e.target.checked)}
-                />
+                  <label className="bp-checkbox-row">
+                    <input
+                      id={inputId}
+                      name={key}
+                      type="checkbox"
+                      checked={!!v}
+                      onChange={(e) => setVal(id, e.target.checked)}
+                    />
                 <span>
                   {def.label} {required ? <span className="bp-req">*</span> : null}
                 </span>
@@ -96,6 +108,8 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
             <div className={`bp-field bp-${width}`} key={key}>
               {label}
               <input
+                id={inputId}
+                name={key}
                 className="bp-input-field"
                 type="date"
                 value={v}
@@ -109,6 +123,8 @@ export default function DynamicFields({ defs = [], layout = [], values, onChange
           <div className={`bp-field bp-${width}`} key={key}>
             {label}
             <input
+              id={inputId}
+              name={key}
               className="bp-input-field"
               type={def.type === 'tel' ? 'tel' : def.type === 'email' ? 'email' : 'text'}
               placeholder={def.placeholder || ''}

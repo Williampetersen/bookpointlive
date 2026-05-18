@@ -2,30 +2,83 @@
 defined('ABSPATH') || exit;
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- This file's wpdb SQL paths interpolate only hardcoded plugin table names with a sanitized WordPress prefix; dynamic values remain prepared or static by design.
 
+function pointlybooking_rest_holidays_request_agent_id(WP_REST_Request $req): int {
+  $agent_id = (int) $req->get_param('agent_id');
+  if ($agent_id > 0) {
+    return $agent_id;
+  }
+
+  $body = $req->get_json_params();
+  if (!is_array($body) || empty($body)) {
+    $decoded = json_decode((string) $req->get_body(), true);
+    if (is_array($decoded)) {
+      $body = $decoded;
+    }
+  }
+
+  if (array_key_exists('agent_id', $body)) {
+    return (int) ($body['agent_id'] ?? 0);
+  }
+
+  $holiday_id = (int) ($req['id'] ?? 0);
+  if ($holiday_id <= 0) {
+    return 0;
+  }
+
+  global $wpdb;
+  $holidays_table = $wpdb->prefix . 'pointlybooking_holidays';
+  if (!preg_match('/^[A-Za-z0-9_]+$/', $holidays_table)) {
+    return 0;
+  }
+
+  // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Permission checks need the current row scope to distinguish global from agent-specific holiday records.
+  return (int) $wpdb->get_var(
+    $wpdb->prepare("SELECT agent_id FROM {$holidays_table} WHERE id = %d", $holiday_id)
+  );
+}
+
+function pointlybooking_rest_can_read_holidays(WP_REST_Request $req): bool {
+  $agent_id = pointlybooking_rest_holidays_request_agent_id($req);
+  if ($agent_id > 0) {
+    return current_user_can('pointlybooking_manage_agents') || current_user_can('manage_options');
+  }
+
+  return current_user_can('pointlybooking_manage_settings') || current_user_can('manage_options');
+}
+
+function pointlybooking_rest_can_manage_holidays(WP_REST_Request $req): bool {
+  $agent_id = pointlybooking_rest_holidays_request_agent_id($req);
+  if ($agent_id > 0) {
+    return current_user_can('pointlybooking_manage_agents') || current_user_can('manage_options');
+  }
+
+  return current_user_can('pointlybooking_manage_settings') || current_user_can('manage_options');
+}
+
 add_action('rest_api_init', function () {
 
   register_rest_route('pointly-booking/v1', '/admin/holidays', [
     'methods' => 'GET',
     'callback' => 'pointlybooking_rest_admin_holidays_list',
-    'permission_callback' => function(){ return current_user_can('pointlybooking_manage_settings'); },
+    'permission_callback' => 'pointlybooking_rest_can_read_holidays',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/holidays', [
     'methods' => 'POST',
     'callback' => 'pointlybooking_rest_admin_holiday_create',
-    'permission_callback' => function(){ return current_user_can('pointlybooking_manage_settings'); },
+    'permission_callback' => 'pointlybooking_rest_can_manage_holidays',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/holidays/(?P<id>\d+)', [
     'methods' => 'PATCH',
     'callback' => 'pointlybooking_rest_admin_holiday_patch',
-    'permission_callback' => function(){ return current_user_can('pointlybooking_manage_settings'); },
+    'permission_callback' => 'pointlybooking_rest_can_manage_holidays',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/holidays/(?P<id>\d+)', [
     'methods' => 'DELETE',
     'callback' => 'pointlybooking_rest_admin_holiday_delete',
-    'permission_callback' => function(){ return current_user_can('pointlybooking_manage_settings'); },
+    'permission_callback' => 'pointlybooking_rest_can_manage_holidays',
   ]);
 });
 

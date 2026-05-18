@@ -2,6 +2,7 @@
 import { bpFetch } from "../api/client";
 import { pickImage } from "../ui/wpMedia";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChanges";
+import { queueAdminToast } from "../utils/adminToast";
 
 const DAYS = [
   { key: 1, label: "Mon" },
@@ -261,7 +262,9 @@ export default function AgentsEditScreen() {
       setDirty(false);
 
       if (!id) {
+        queueAdminToast("Saved successfully.");
         navigateAfterSave(`admin.php?page=pointlybooking_agents_edit&id=${newId}`);
+        return;
       }
     } catch (e) {
       console.error(e);
@@ -288,7 +291,7 @@ export default function AgentsEditScreen() {
       {error ? <div className="bp-error">{error}</div> : null}
 
       {loading ? (
-        <div className="bp-card">Loading...</div>
+        <div className="bp-state-card">Loading agent details...</div>
       ) : (
         <div className="bp-agent-edit__grid">
           <section className="bp-agent-edit__main">
@@ -430,9 +433,9 @@ export default function AgentsEditScreen() {
 
               <div className="bp-agent-edit__services">
                 {servicesLoading ? (
-                  <div className="bp-muted">Loading services...</div>
+                  <div className="bp-state-card bp-state-card--soft">Loading services...</div>
                 ) : filteredServices.length === 0 ? (
-                  <div className="bp-muted">No services found.</div>
+                  <div className="bp-state-card bp-state-card--soft">No services found.</div>
                 ) : (
                   filteredServices.map((s) => {
                     const sid = Number(s.id) || 0;
@@ -476,7 +479,7 @@ export default function AgentsEditScreen() {
               {agent.image_url ? (
                 <img src={agent.image_url} alt="Agent" />
               ) : (
-                <div className="bp-agent-edit__avatar-empty">No image</div>
+                <div className="bp-media-empty">No image</div>
               )}
             </div>
 

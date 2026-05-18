@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
 import BookingDrawer from "../components/BookingDrawer";
+import ProContextCard from "../components/ProContextCard";
 
 function Badge({ status }) {
   const s = (status || "pending").toLowerCase();
@@ -163,6 +164,19 @@ export default function BookingsScreen() {
 
         {err ? <div className="bp-error">{err}</div> : null}
 
+        <ProContextCard
+          eyebrow="Booking Operations"
+          title="Need a stronger operating layer for repeat and paid bookings?"
+          description="Core booking management handles day-to-day records. Pro adds the operational tools teams usually need once schedules, staff, and payment follow-up start scaling."
+          bullets={[
+            "Recurring appointments, package credits, and repeat-booking workflows.",
+            "Payment links, invoices, and refund handling tied to booking status changes.",
+            "Advanced staff permissions and agent-facing operational views.",
+          ]}
+          proTab="controls"
+          primaryLabel="See Booking Ops Upgrade"
+        />
+
         <div className="bp-cards bp-bookings__kpis">
           <div className="bp-card">
             <div className="bp-card-label">Total (filtered)</div>
@@ -290,7 +304,7 @@ export default function BookingsScreen() {
                 <div style={{ justifySelf: "end" }}>Actions</div>
               </div>
 
-              {loading ? <div className="bp-muted" style={{ padding: 10 }}>Loading...</div> : null}
+              {loading ? <div className="bp-state-card bp-state-card--inline">Loading bookings...</div> : null}
 
               {!loading &&
                 items.map((b) => (
@@ -345,7 +359,7 @@ export default function BookingsScreen() {
                 ))}
 
               {!loading && items.length === 0 ? (
-                <div className="bp-muted" style={{ padding: 10 }}>
+                <div className="bp-state-card bp-state-card--inline">
                   No bookings found.
                 </div>
               ) : null}
@@ -353,7 +367,7 @@ export default function BookingsScreen() {
             </div>
           ) : (
             <div className="bp-bookings__cards">
-              {loading ? <div className="bp-muted" style={{ padding: 12 }}>Loading...</div> : null}
+              {loading ? <div className="bp-state-card bp-state-card--inline">Loading bookings...</div> : null}
 
               {!loading &&
                 items.map((b) => (
@@ -375,7 +389,7 @@ export default function BookingsScreen() {
                 ))}
 
               {!loading && items.length === 0 ? (
-                <div className="bp-muted" style={{ padding: 12 }}>
+                <div className="bp-state-card bp-state-card--inline">
                   No bookings found.
                 </div>
               ) : null}

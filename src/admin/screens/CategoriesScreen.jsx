@@ -1,5 +1,17 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
+import { EntityKpiCards, EntitySearchFilters, EntityStateCard } from "../components/EntityIndexControls";
+
+const STATUS_OPTIONS = [
+  { value: "all", toolbarLabel: "All statuses", sheetLabel: "All" },
+  { value: "active", toolbarLabel: "Active", sheetLabel: "Active" },
+  { value: "inactive", toolbarLabel: "Inactive", sheetLabel: "Inactive" },
+];
+
+const SORT_OPTIONS = [
+  { value: "name", toolbarLabel: "Sort: Name", sheetLabel: "Name" },
+  { value: "services", toolbarLabel: "Sort: Services", sheetLabel: "Services" },
+];
 
 export default function CategoriesScreen() {
   const [categories, setCategories] = useState([]);
@@ -77,7 +89,7 @@ export default function CategoriesScreen() {
 
   return (
     <div className="myplugin-page bp-categories">
-      <main className="myplugin-content">
+      <main className="myplugin-content bp-entity-index">
         <div className="bp-page-head">
           <div>
             <div className="bp-h1">Categories</div>
@@ -92,58 +104,41 @@ export default function CategoriesScreen() {
 
         {error ? <div className="bp-error">{error}</div> : null}
 
-        <div className="bp-cards" style={{ marginBottom: 14 }}>
-          <div className="bp-card">
-            <div className="bp-card-label">Total</div>
-            <div className="bp-card-value">{loading ? "..." : stats.total}</div>
-          </div>
-          <div className="bp-card">
-            <div className="bp-card-label">Active</div>
-            <div className="bp-card-value">{loading ? "..." : stats.active}</div>
-          </div>
-          <div className="bp-card">
-            <div className="bp-card-label">Inactive</div>
-            <div className="bp-card-value">{loading ? "..." : stats.inactive}</div>
-          </div>
-        </div>
+        <EntityKpiCards
+          items={[
+            { label: "Total", value: loading ? "..." : stats.total },
+            { label: "Active", value: loading ? "..." : stats.active },
+            { label: "Inactive", value: loading ? "..." : stats.inactive },
+          ]}
+        />
 
-        {/* Desktop/tablet filters */}
-        <div className="bp-card bp-categories__filters-inline" style={{ marginBottom: 16 }}>
-          <div className="bp-filters">
-            <input
-              type="text"
-              placeholder="Search categories..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="bp-input"
-              style={{ flex: 1, minWidth: 240 }}
-            />
-            <select className="bp-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="all">All statuses</option>
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-            <select className="bp-input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-              <option value="name">Sort: Name</option>
-              <option value="services">Sort: Services</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Mobile toolbar (filters in sheet) */}
-        <div className="bp-categories__toolbar">
-          <button className="bp-top-btn" type="button" onClick={() => setFiltersOpen(true)}>
-            Filters
-          </button>
-          <div className="bp-muted" style={{ fontWeight: 800 }}>
-            {loading ? "..." : `${filtered.length} shown`}
-          </div>
-        </div>
+        <EntitySearchFilters
+          desktopClassName="bp-categories__filters-inline"
+          mobileClassName="bp-categories__toolbar"
+          searchPlaceholder="Search categories..."
+          searchValue={search}
+          onSearchChange={setSearch}
+          statusValue={status}
+          onStatusChange={setStatus}
+          statusOptions={STATUS_OPTIONS}
+          sortValue={sortBy}
+          onSortChange={setSortBy}
+          sortOptions={SORT_OPTIONS}
+          filtersOpen={filtersOpen}
+          setFiltersOpen={setFiltersOpen}
+          shownCount={filtered.length}
+          loading={loading}
+          onClear={() => {
+            setSearch("");
+            setStatus("all");
+            setSortBy("name");
+          }}
+        />
 
         {loading ? (
-          <div className="bp-card">Loading...</div>
+          <EntityStateCard>Loading...</EntityStateCard>
         ) : filtered.length === 0 ? (
-          <div className="bp-card">No categories found.</div>
+          <EntityStateCard>No categories found.</EntityStateCard>
         ) : (
           <div className="bp-entity-grid bp-categories__grid">
             {filtered.map((c) => {
@@ -181,73 +176,7 @@ export default function CategoriesScreen() {
             })}
           </div>
         )}
-
-        {filtersOpen ? (
-          <div
-            className="bp-sheet"
-            onMouseDown={(e) => {
-              if (e.target.classList.contains("bp-sheet")) setFiltersOpen(false);
-            }}
-          >
-            <div className="bp-sheet-card">
-              <div className="bp-sheet-head">
-                <div style={{ fontWeight: 1000 }}>Filters</div>
-                <button className="bp-top-btn" type="button" onClick={() => setFiltersOpen(false)}>
-                  Close
-                </button>
-              </div>
-              <div className="bp-sheet-body">
-                <div className="bp-sheet-grid2">
-                  <div>
-                    <label className="bp-filter-label">Search</label>
-                    <input
-                      className="bp-input"
-                      placeholder="Search categories..."
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="bp-filter-label">Status</label>
-                    <select className="bp-input" value={status} onChange={(e) => setStatus(e.target.value)}>
-                      <option value="all">All</option>
-                      <option value="active">Active</option>
-                      <option value="inactive">Inactive</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="bp-sheet-grid2" style={{ marginTop: 10 }}>
-                  <div>
-                    <label className="bp-filter-label">Sort</label>
-                    <select className="bp-input" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-                      <option value="name">Name</option>
-                      <option value="services">Services</option>
-                    </select>
-                  </div>
-                  <div />
-                </div>
-                <div className="bp-sheet-actions">
-                  <button
-                    className="bp-btn"
-                    type="button"
-                    onClick={() => {
-                      setSearch("");
-                      setStatus("all");
-                      setSortBy("name");
-                    }}
-                  >
-                    Clear
-                  </button>
-                  <button className="bp-primary-btn" type="button" onClick={() => setFiltersOpen(false)}>
-                    Apply
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : null}
       </main>
     </div>
   );
 }
-

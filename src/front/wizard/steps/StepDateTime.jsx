@@ -66,6 +66,10 @@ export default function StepDateTime({
     const now = new Date();
     return utcMidday(now.getUTCFullYear(), now.getUTCMonth(), 1);
   });
+  const todayMonth = useMemo(() => {
+    const now = new Date();
+    return utcMidday(now.getUTCFullYear(), now.getUTCMonth(), 1);
+  }, []);
 
   const [selectedDate, setSelectedDate] = useState(valueDate || null);
   const [monthDays, setMonthDays] = useState([]);
@@ -167,109 +171,157 @@ export default function StepDateTime({
   }, [monthDays]);
 
   const grid = useMemo(() => buildMonthGridUTC(viewDate), [viewDate]);
+  const canGoPrev = viewDate.getTime() > todayMonth.getTime();
+  const selectedSlotTime = valueSlot?.start_time || '';
+  const slotCount = slots.length;
+  const selectedSummary = selectedDate
+    ? selectedSlotTime
+      ? `${selectedDate} at ${selectedSlotTime}`
+      : `${selectedDate} selected`
+    : 'No date selected yet';
 
   function pickDate(dateObj) {
     if (isPastUTC(dateObj)) return;
     const dateStr = ymdUTC(dateObj);
+    setSelectedDate(dateStr);
     onChangeSlot?.(null);
     onChangeDate?.(dateStr);
   }
 
-  const canNext = !!selectedDate && !!valueSlot?.start_time;
+  const canNext = !!selectedDate && !!selectedSlotTime;
 
   return (
     <div className="bp-step bp-datetime">
-      <div className="bp-calendar">
-        <div className="bp-cal-header">
-          <button
-            type="button"
-            className="bp-cal-nav"
-            onClick={() => setViewDate((d) => utcMidday(d.getUTCFullYear(), d.getUTCMonth() - 1, 1))}
-          >
-            &lt;
-          </button>
-          <div className="bp-cal-title">
-            {viewDate.toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}
+      <div className="bp-step-body">
+        <section className="bp-section-card bp-step-state">
+          <div className="bp-section-intro">
+            <div className="bp-section-eyebrow">Schedule</div>
+            <h3 className="bp-section-title">Choose a time that works for you</h3>
+            <p className="bp-section-desc">Availability updates live. You can still review everything before the booking is finalized.</p>
           </div>
-          <button
-            type="button"
-            className="bp-cal-nav"
-            onClick={() => setViewDate((d) => utcMidday(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))}
-          >
-            &gt;
-          </button>
-        </div>
-
-        <div className="bp-cal-weekdays">
-          {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => (
-            <div key={d} className="bp-cal-wd">{d}</div>
-          ))}
-        </div>
-
-        <div className="bp-cal-grid">
-          {grid.map((d, idx) => {
-            const inMonth = isSameUTCMonth(d, viewDate);
-            const disabled = isPastUTC(d) || !inMonth;
-            const dateStr = ymdUTC(d);
-            const isSelected = selectedDate === dateStr;
-            const info = daysSet.get(dateStr);
-            const hasSlots = info ? info.has_slots : false;
-
-            return (
-              <button
-                key={`${dateStr}-${idx}`}
-                type="button"
-                className={`bp-cal-day ${inMonth ? '' : 'is-out'} ${isSelected ? 'is-selected' : ''}`}
-                disabled={disabled}
-                onClick={() => pickDate(d)}
-              >
-                <div>{d.getUTCDate()}</div>
-                <div style={{
-                  height: 4,
-                  width: 28,
-                  borderRadius: 999,
-                  margin: '6px auto 0',
-                  background: hasSlots ? '#22c55e' : '#e5e7eb',
-                  opacity: loadingMonth && !info ? 0.3 : 1,
-                }} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="bp-slots">
-        <div className="bp-slots-title">
-          Pick a slot for <strong>{selectedDate || '-'}</strong>
-        </div>
-
-        {!selectedDate && <div className="bp-muted">Select a date to see available times.</div>}
-
-        {selectedDate && loadingSlots && (
-          <div className="bp-slot-skeleton">
-            <div className="bp-skel" />
-            <div className="bp-skel" />
-            <div className="bp-skel" />
+          <div className="bp-step-state__grid">
+            <div className="bp-step-state__item">
+              <span className="bp-step-state__label">Selected</span>
+              <strong>{selectedSummary}</strong>
+            </div>
+            <div className="bp-step-state__item">
+              <span className="bp-step-state__label">Availability</span>
+              <strong>{selectedDate ? (slotCount ? `${slotCount} times open` : 'No open times yet') : 'Choose a date first'}</strong>
+            </div>
+            <div className="bp-step-state__item">
+              <span className="bp-step-state__label">Tip</span>
+              <strong>{selectedSlotTime ? 'You can still change this before payment.' : 'Popular times can fill quickly.'}</strong>
+            </div>
           </div>
-        )}
+        </section>
 
-        {selectedDate && !loadingSlots && slotError && <div className="bp-error">{slotError}</div>}
+        <div className="bp-calendar">
+          <div className="bp-cal-header">
+            <button
+              type="button"
+              className="bp-cal-nav"
+              disabled={!canGoPrev}
+              onClick={() => setViewDate((d) => utcMidday(d.getUTCFullYear(), d.getUTCMonth() - 1, 1))}
+            >
+              &lt;
+            </button>
+            <div className="bp-cal-title">
+              {viewDate.toLocaleString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}
+            </div>
+            <button
+              type="button"
+              className="bp-cal-nav"
+              onClick={() => setViewDate((d) => utcMidday(d.getUTCFullYear(), d.getUTCMonth() + 1, 1))}
+            >
+              &gt;
+            </button>
+          </div>
 
-        {selectedDate && !loadingSlots && !slotError && (
-          <div className="bp-slot-grid">
-            {slots.map((s, i) => (
-              <button
-                key={`${s.time}-${i}`}
-                type="button"
-                className={`bp-slot ${valueSlot?.start_time === s.time ? 'is-selected' : ''}`}
-                onClick={() => onChangeSlot?.({ start_time: s.time, end_time: s.end || '' })}
-              >
-                {s.time}
-              </button>
+          <div className="bp-cal-weekdays">
+            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d) => (
+              <div key={d} className="bp-cal-wd">{d}</div>
             ))}
-            {slots.length === 0 && <div className="bp-muted">No times found for this date.</div>}
           </div>
-        )}
+
+          <div className="bp-cal-grid">
+            {grid.map((d, idx) => {
+              const inMonth = isSameUTCMonth(d, viewDate);
+              const disabled = isPastUTC(d) || !inMonth;
+              const dateStr = ymdUTC(d);
+              const isSelected = selectedDate === dateStr;
+              const info = daysSet.get(dateStr);
+              const hasSlots = info ? info.has_slots : false;
+
+              return (
+                <button
+                  key={`${dateStr}-${idx}`}
+                  type="button"
+                  className={`bp-cal-day ${inMonth ? '' : 'is-out'} ${isSelected ? 'is-selected' : ''}`}
+                  disabled={disabled}
+                  aria-pressed={isSelected}
+                  aria-label={`${dateStr}${hasSlots ? ', slots available' : ', no slots available'}`}
+                  onClick={() => pickDate(d)}
+                >
+                  <div>{d.getUTCDate()}</div>
+                  <div className={`bp-cal-day__bar ${hasSlots ? 'is-open' : ''} ${loadingMonth && !info ? 'is-loading' : ''}`} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="bp-calendar-note">
+            {loadingMonth ? 'Refreshing month availability...' : 'Green indicators show days with available time slots.'}
+          </div>
+        </div>
+
+        <div className="bp-slots">
+          <div className="bp-slots-head">
+            <div>
+              <div className="bp-slots-title">Available times</div>
+              <div className="bp-slots-sub">
+                {selectedDate
+                  ? `Choose the start time that works best${slotCount ? ` (${slotCount} available)` : ''}.`
+                  : 'Select a date to see available times.'}
+              </div>
+            </div>
+            {selectedDate ? <div className="bp-selected-pill">{selectedDate}</div> : null}
+          </div>
+
+          {!selectedDate && <div className="bp-muted">Select a date to see available times.</div>}
+
+          {selectedDate && loadingSlots && (
+            <div className="bp-slot-skeleton">
+              <div className="bp-skel" />
+              <div className="bp-skel" />
+              <div className="bp-skel" />
+            </div>
+          )}
+
+          {selectedDate && !loadingSlots && slotError && <div className="bp-error">{slotError}</div>}
+
+          {selectedDate && !loadingSlots && !slotError && (
+            <div className="bp-slot-grid">
+              {slots.map((s, i) => (
+                <button
+                  key={`${s.time}-${i}`}
+                  type="button"
+                  className={`bp-slot ${selectedSlotTime === s.time ? 'is-selected' : ''}`}
+                  aria-pressed={selectedSlotTime === s.time}
+                  onClick={() => onChangeSlot?.({ start_time: s.time, end_time: s.end || '' })}
+                >
+                  {s.time}
+                </button>
+              ))}
+              {slots.length === 0 && <div className="bp-muted">No times found for this date.</div>}
+            </div>
+          )}
+
+          {selectedSlotTime ? (
+            <div className="bp-inline-note bp-inline-note--success">
+              <strong>Selected time</strong>
+              <span>{selectedDate} at {selectedSlotTime}</span>
+            </div>
+          ) : null}
+        </div>
       </div>
 
       <div className="bp-step-footer">

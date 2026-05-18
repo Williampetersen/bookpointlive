@@ -66,6 +66,7 @@ function clamp(n, min, max) {
 export default function AuditScreen() {
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 1024);
 
   const [meta, setMeta] = useState({ events: [], actor_types: ["admin", "customer", "system"] });
 
@@ -86,8 +87,6 @@ export default function AuditScreen() {
     const id = Number(selectedId) || 0;
     return (data.items || []).find((r) => Number(r.id) === id) || null;
   }, [data.items, selectedId]);
-
-  const isMobile = useMemo(() => window.innerWidth < 1024, []);
 
   const query = useMemo(() => {
     const params = new URLSearchParams();
@@ -132,6 +131,12 @@ export default function AuditScreen() {
   useEffect(() => {
     loadMeta();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 1024);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   useEffect(() => {
@@ -309,7 +314,7 @@ export default function AuditScreen() {
               downloadText(`audit-${selected.id}.json`, JSON.stringify(safeJsonParse(raw) || raw, null, 2));
             }}
           >
-            Copy JSON
+            Download JSON
           </button>
         </div>
         <pre className="bp-audit-json__pre">
@@ -354,9 +359,9 @@ export default function AuditScreen() {
 
       <div className="bp-audit-layout">
         <div className="bp-audit-list">
-          {loading ? <div className="bp-muted" style={{ padding: 14 }}>Loading...</div> : null}
+          {loading ? <div className="bp-state-card bp-state-card--inline">Loading audit logs...</div> : null}
           {!loading && (data.items || []).length === 0 ? (
-            <div className="bp-muted" style={{ padding: 14 }}>No audit logs found.</div>
+            <div className="bp-state-card bp-state-card--inline">No audit logs found.</div>
           ) : null}
 
           {!loading && (data.items || []).length > 0 ? (
@@ -412,4 +417,3 @@ export default function AuditScreen() {
     </div>
   );
 }
-

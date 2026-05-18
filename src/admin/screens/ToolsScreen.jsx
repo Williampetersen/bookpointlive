@@ -38,7 +38,78 @@ function nowLabel() {
   return new Date().toLocaleString();
 }
 
+function formatDemoCounts(counts) {
+  if (!counts) return "No tracked demo assets yet.";
+  const labels = [
+    ["categories", "Categories"],
+    ["services", "Services"],
+    ["agents", "Agents"],
+    ["customers", "Customers"],
+    ["bookings", "Bookings"],
+    ["locations", "Locations"],
+    ["extras", "Extras"],
+    ["promo_codes", "Promo codes"],
+    ["pages", "Pages"],
+  ];
+
+  return labels
+    .map(([key, label]) => `${label}: ${Number(counts[key] || 0)}`)
+    .join(" | ");
+}
+
+const DEMO_PRESETS = {
+  consultation: {
+    label: "Consultation",
+    description: "Neutral professional-services setup with categories, locations, extras, promos, and mixed booking outcomes.",
+    defaults: { services: 5, agents: 3, customers: 8, bookings: 14 },
+    seeded: ["Categories", "Locations", "Service extras", "Promo codes", "Mixed bookings"],
+    pro: ["Calendar sync", "Meeting links", "CRM follow-up", "Payment links"],
+  },
+  salon: {
+    label: "Salon",
+    description: "Beauty and wellness scenario with add-ons, multi-location staff assignments, and high-frequency appointments.",
+    defaults: { services: 6, agents: 4, customers: 10, bookings: 18 },
+    seeded: ["Categories", "Locations", "Service extras", "Promo codes", "Team bookings"],
+    pro: ["Recurring packages", "SMS reminders", "Agent dashboard", "Deposits"],
+  },
+  clinic: {
+    label: "Clinic",
+    description: "Practice-style front desk setup with structured services, staff assignments, and patient-style scheduling.",
+    defaults: { services: 5, agents: 3, customers: 9, bookings: 16 },
+    seeded: ["Structured services", "Multiple practitioners", "Locations", "Promo codes", "Patient-style bookings"],
+    pro: ["Calendar sync", "Reminder automations", "Advanced permissions", "Invoices"],
+  },
+  coach: {
+    label: "Coach",
+    description: "Online and in-person session flow for coaching, advisory, and consulting businesses.",
+    defaults: { services: 4, agents: 2, customers: 8, bookings: 12 },
+    seeded: ["Session categories", "Online/offline locations", "Add-ons", "Promos", "Consulting bookings"],
+    pro: ["Zoom or Meet links", "Recurring series", "Payment links", "Timezone picker"],
+  },
+  rental: {
+    label: "Rental",
+    description: "Reservation-focused setup with locations, support add-ons, and payment-sensitive booking states.",
+    defaults: { services: 4, agents: 3, customers: 8, bookings: 12 },
+    seeded: ["Reservation services", "Locations", "Support add-ons", "Promo codes", "Pending-payment bookings"],
+    pro: ["Deposits", "Refund handling", "Extra gateways", "Pickup reminders"],
+  },
+};
+
+function makeAdminUrl(page, params = {}) {
+  const url = new URL(window.location.href);
+  url.search = "";
+  url.searchParams.set("page", page);
+  Object.entries(params).forEach(([key, value]) => {
+    if (value == null || value === "") return;
+    url.searchParams.set(key, String(value));
+  });
+  return `${url.pathname}${url.search}`;
+}
+
 export default function ToolsScreen() {
+  const admin = window.pointlybooking_ADMIN || {};
+  const proActive = Boolean(admin.proActive);
+  const proUrl = admin.proUrl || "https://wpbookpoint.com/pricing/";
   const [status, setStatus] = useState(null);
   const [report, setReport] = useState(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
@@ -49,7 +120,9 @@ export default function ToolsScreen() {
 
   const [runLog, setRunLog] = useState([]); // newest first
 
-  const [demo, setDemo] = useState({ services: 3, agents: 3, customers: 5, bookings: 10 });
+  const [demo, setDemo] = useState({ preset: "consultation", ...DEMO_PRESETS.consultation.defaults });
+  const [demoState, setDemoState] = useState(null);
+  const [demoSummary, setDemoSummary] = useState(null);
   const [emailTo, setEmailTo] = useState("");
   const [webhookEvent, setWebhookEvent] = useState("booking_created");
   const [importFileName, setImportFileName] = useState("");
@@ -65,12 +138,18 @@ export default function ToolsScreen() {
     return status?.tables || report?.tables || {};
   }, [status, report]);
 
+  const selectedPreset = DEMO_PRESETS[demo.preset] || DEMO_PRESETS.consultation;
+  const currentDemoPage = demoState?.pages?.[0] || demoSummary?.page || null;
+  const hasTrackedDemoAssets = Boolean(demoState?.has_seeded_data || demoState?.has_demo_page);
+
   async function loadStatus() {
     setLoadingStatus(true);
     setErr("");
     try {
       const res = await bpFetch("/admin/tools/status");
       setStatus(res?.data || null);
+      setDemoState(res?.data?.demo || null);
+      setDemoSummary(res?.data?.demo?.latest_summary || null);
     } catch (e) {
       setErr(e.message || "Failed to load status");
       setStatus(null);
@@ -220,6 +299,42 @@ export default function ToolsScreen() {
     }
   }
 
+  async function runGenerateDemo() {
+    const res = await runTool("generate_demo", demo, {
+      label: "Generate Demo Data",
+      confirm: "Generate demo data now? This will add records to your database.",
+    });
+    if (res?.data) {
+      setDemoSummary(res.data);
+    }
+  }
+
+  async function runCreateDemoPage() {
+    const res = await runTool("create_demo_page", { preset: demo.preset }, {
+      label: "Create Demo Booking Page",
+    });
+    if (res?.data?.status) {
+      setDemoState(res.data.status);
+      setDemoSummary(res.data.status.latest_summary || null);
+    } else if (res?.data?.page) {
+      setDemoSummary((prev) => ({ ...(prev || {}), page: res.data.page }));
+    }
+  }
+
+  async function runResetDemo() {
+    const res = await runTool("reset_demo", {}, {
+      label: "Reset Demo Data",
+      confirm: "Remove all BookPoint demo records and tagged demo pages? This cannot be undone.",
+    });
+    if (res?.data?.status) {
+      setDemoState(res.data.status);
+      setDemoSummary(res.data.status.latest_summary || null);
+      return;
+    }
+    setDemoState(null);
+    setDemoSummary(null);
+  }
+
   const StatusCard = (
     <div className="bp-card bp-tools-status">
       <div className="bp-card-head" style={{ padding: 14, borderBottom: "1px solid rgba(15,23,42,.06)" }}>
@@ -255,7 +370,7 @@ export default function ToolsScreen() {
 
         <div className="bp-tools-tableGrid">
           {Object.keys(tables || {}).length === 0 ? (
-            <div className="bp-muted">No table status yet.</div>
+            <div className="bp-state-card bp-state-card--inline">No table status yet.</div>
           ) : (
             Object.entries(tables).map(([name, ok]) => (
               <div key={name} className={`bp-tools-tablePill ${ok ? "is-ok" : "is-bad"}`}>
@@ -324,10 +439,27 @@ export default function ToolsScreen() {
       <div className="bp-tools-grid">
         <ToolCard
           title="Generate Demo Data"
-          desc="Create sample services, agents, customers, and bookings."
+          desc="Create a realistic business scenario with categories, locations, extras, promo codes, customers, and bookings."
           action="generate_demo"
-          onRun={() => runTool("generate_demo", demo, { label: "Generate Demo Data", confirm: "Generate demo data now? This will add records to your database." })}
+          onRun={runGenerateDemo}
         >
+          <div className="bp-settings-field" style={{ marginBottom: 12 }}>
+            <label className="bp-label">Scenario preset</label>
+            <select
+              className="bp-input-field"
+              value={demo.preset}
+              onChange={(e) => {
+                const nextPreset = DEMO_PRESETS[e.target.value] || DEMO_PRESETS.consultation;
+                setDemo({ preset: e.target.value, ...nextPreset.defaults });
+              }}
+            >
+              {Object.entries(DEMO_PRESETS).map(([key, preset]) => (
+                <option key={key} value={key}>{preset.label}</option>
+              ))}
+            </select>
+            <div className="bp-muted bp-text-xs" style={{ marginTop: 6 }}>{selectedPreset.description}</div>
+          </div>
+
           <div className="bp-tools-formGrid">
             <div>
               <label className="bp-label">Services</label>
@@ -346,7 +478,154 @@ export default function ToolsScreen() {
               <input className="bp-input-field" type="number" min={0} max={500} value={demo.bookings} onChange={(e) => setDemo({ ...demo, bookings: Number(e.target.value) || 0 })} />
             </div>
           </div>
+
+          <div className="bp-state-card bp-state-card--soft" style={{ marginTop: 12 }}>
+            <div className="bp-font-800" style={{ marginBottom: 6 }}>What this seeds</div>
+            <div className="bp-muted bp-text-xs" style={{ lineHeight: 1.6 }}>
+              {selectedPreset.seeded.join(" | ")}
+            </div>
+          </div>
+
+          <div className="bp-state-card bp-state-card--soft" style={{ marginTop: 12 }}>
+            <div className="bp-font-800" style={{ marginBottom: 6 }}>{proActive ? "Pro expansion ideas" : "Best next upgrade for this scenario"}</div>
+            <div className="bp-muted bp-text-xs" style={{ lineHeight: 1.6 }}>
+              {selectedPreset.pro.join(" | ")}
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              {proActive ? (
+                <>
+                  <a className="bp-btn bp-btn-primary" href={makeAdminUrl("pointlybooking_notifications")}>Open Automation</a>
+                  <a className="bp-btn" href={makeAdminUrl("pointlybooking_pro")}>Open Pro Center</a>
+                </>
+              ) : (
+                <>
+                  <a className="bp-btn bp-btn-primary" href={makeAdminUrl("pointlybooking_pro")}>Open Upgrade Screen</a>
+                  <a className="bp-btn" href={proUrl} target="_blank" rel="noreferrer">View Pro Details</a>
+                </>
+              )}
+            </div>
+          </div>
+
+          {demoSummary ? (
+            <div className="bp-card" style={{ marginTop: 12, padding: 14 }}>
+              <div className="bp-section-title" style={{ margin: 0 }}>Latest demo run</div>
+              <div className="bp-muted bp-text-xs" style={{ marginTop: 6 }}>
+                {demoSummary.preset_label || selectedPreset.label}
+                {demoSummary.preset_summary ? ` | ${demoSummary.preset_summary}` : ""}
+              </div>
+              <div className="bp-tools-kpis" style={{ marginTop: 12 }}>
+                <div className="bp-tools-kpi">
+                  <div className="k">Catalog</div>
+                  <div className="v">{`${demoSummary.categories_created || 0}/${demoSummary.services_created || 0}`}</div>
+                </div>
+                <div className="bp-tools-kpi">
+                  <div className="k">People</div>
+                  <div className="v">{`${demoSummary.agents_created || 0}/${demoSummary.customers_created || 0}`}</div>
+                </div>
+                <div className="bp-tools-kpi">
+                  <div className="k">Bookings</div>
+                  <div className="v">{demoSummary.bookings_created || 0}</div>
+                </div>
+                <div className="bp-tools-kpi">
+                  <div className="k">Add-ons</div>
+                  <div className="v">{`${demoSummary.locations_created || 0}/${demoSummary.extras_created || 0}/${demoSummary.promo_codes_created || 0}`}</div>
+                </div>
+              </div>
+              <div className="bp-muted bp-text-xs" style={{ marginTop: 12, lineHeight: 1.6 }}>
+                {Array.isArray(demoSummary.next_steps) && demoSummary.next_steps.length ? demoSummary.next_steps.join(" | ") : "Review the seeded catalog and bookings, then test the booking flow from the frontend widget."}
+              </div>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+                <a className="bp-btn bp-btn-primary" href={makeAdminUrl("pointlybooking_services")}>Open Services</a>
+                <a className="bp-btn" href={makeAdminUrl("pointlybooking_bookings")}>Open Bookings</a>
+                <a className="bp-btn" href={makeAdminUrl("pointlybooking_locations")}>Open Locations</a>
+                {currentDemoPage?.url ? (
+                  <a className="bp-btn" href={currentDemoPage.url} target="_blank" rel="noreferrer">Open Demo Page</a>
+                ) : null}
+                <a className="bp-btn" href={proActive ? makeAdminUrl("pointlybooking_notifications") : makeAdminUrl("pointlybooking_pro")}>
+                  {proActive ? "Open Automation" : "See Pro Upsell"}
+                </a>
+              </div>
+            </div>
+          ) : null}
         </ToolCard>
+
+        <div className="bp-card bp-tools-card">
+          <div className="bp-tools-cardHead">
+            <div style={{ minWidth: 0 }}>
+              <div className="bp-section-title" style={{ margin: 0 }}>Create Demo Booking Page</div>
+              <div className="bp-muted bp-text-xs" style={{ marginTop: 6 }}>
+                Publish a ready-to-test WordPress page with the booking shortcode so you can walk the full customer journey.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="bp-btn bp-btn-primary"
+              disabled={running === "create_demo_page"}
+              onClick={runCreateDemoPage}
+            >
+              {running === "create_demo_page" ? "Creating..." : "Create Page"}
+            </button>
+          </div>
+          <div className="bp-tools-cardBody">
+            <div className="bp-state-card bp-state-card--soft">
+              <div className="bp-font-800" style={{ marginBottom: 6 }}>What gets added</div>
+              <div className="bp-muted bp-text-xs" style={{ lineHeight: 1.6 }}>
+                A published WordPress page with <code>[pointlybooking_booking_form]</code> plus a short intro for the current demo scenario.
+              </div>
+            </div>
+
+            {currentDemoPage ? (
+              <div className="bp-card" style={{ marginTop: 12, padding: 14 }}>
+                <div className="bp-section-title" style={{ margin: 0 }}>{currentDemoPage.title || "BookPoint Demo Booking"}</div>
+                <div className="bp-muted bp-text-xs" style={{ marginTop: 6, lineHeight: 1.6 }}>
+                  {currentDemoPage.url || "Demo page ready."}
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+                  <a className="bp-btn bp-btn-primary" href={currentDemoPage.url} target="_blank" rel="noreferrer">Open Page</a>
+                  {currentDemoPage.edit_url ? (
+                    <a className="bp-btn" href={currentDemoPage.edit_url}>Edit Page</a>
+                  ) : null}
+                </div>
+              </div>
+            ) : (
+              <div className="bp-state-card bp-state-card--soft" style={{ marginTop: 12 }}>
+                Generate demo data, then create a public page to test the booking flow in one click.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="bp-card bp-tools-card is-danger">
+          <div className="bp-tools-cardHead">
+            <div style={{ minWidth: 0 }}>
+              <div className="bp-section-title" style={{ margin: 0 }}>Reset Demo Data</div>
+              <div className="bp-muted bp-text-xs" style={{ marginTop: 6 }}>
+                Remove only demo records created by BookPoint and any pages tagged as BookPoint demo pages.
+              </div>
+            </div>
+            <button
+              type="button"
+              className="bp-btn bp-btn-danger"
+              disabled={running === "reset_demo" || !hasTrackedDemoAssets}
+              onClick={runResetDemo}
+            >
+              {running === "reset_demo" ? "Resetting..." : "Reset Demo"}
+            </button>
+          </div>
+          <div className="bp-tools-cardBody">
+            <div className="bp-state-card bp-state-card--soft">
+              <div className="bp-font-800" style={{ marginBottom: 6 }}>Tracked assets</div>
+              <div className="bp-muted bp-text-xs" style={{ lineHeight: 1.6 }}>
+                {formatDemoCounts(demoState?.counts)}
+              </div>
+            </div>
+            {!hasTrackedDemoAssets ? (
+              <div className="bp-muted bp-text-xs" style={{ marginTop: 12 }}>
+                Nothing is currently tracked for cleanup.
+              </div>
+            ) : null}
+          </div>
+        </div>
 
         <div className="bp-card bp-tools-card">
           <div className="bp-tools-cardHead">
@@ -433,7 +712,7 @@ export default function ToolsScreen() {
       </div>
       <div className="bp-tools-logBody">
         {runLog.length === 0 ? (
-          <div className="bp-muted">No runs yet.</div>
+          <div className="bp-state-card bp-state-card--soft">No runs yet.</div>
         ) : (
           runLog.map((r) => (
             <div key={r.id} className={`bp-tools-logRow ${r.ok ? "is-ok" : "is-bad"}`}>

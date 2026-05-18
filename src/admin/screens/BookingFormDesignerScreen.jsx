@@ -3,6 +3,7 @@ import StepsReorderModal from "../components/designer/StepsReorderModal";
 import WizardPreview from "../components/designer/WizardPreview";
 import WpMediaPicker from "../components/designer/WpMediaPicker";
 import FieldsLayoutPanel from "../components/designer/FieldsLayoutPanel";
+import ProContextCard from "../components/ProContextCard";
 
 const DESIGN_STEP_ORDER = [
   "location",
@@ -367,8 +368,8 @@ export default function BookingFormDesignerScreen() {
     };
   }, [dirty, config, storageKey]);
 
-  if (loading) return <div className="bp-card bp-p-24">Loading...</div>;
-  if (!config) return <div className="bp-card bp-p-24">No config. {error}</div>;
+  if (loading) return <div className="bp-state-card">Loading booking form...</div>;
+  if (!config) return <div className="bp-state-card">{error ? `No config. ${error}` : "No booking form config found."}</div>;
 
   return (
     <div className="myplugin-page bp-design-form">
@@ -378,7 +379,7 @@ export default function BookingFormDesignerScreen() {
 
       <div className="bp-designer-head">
         <div>
-          <div className="bp-h1">Booking Form Designer</div>
+          <div className="bp-h1">Booking Form</div>
           <div className="bp-muted">Build the booking wizard step-by-step. Drafts auto-save locally until you publish.</div>
         </div>
 
@@ -455,6 +456,19 @@ export default function BookingFormDesignerScreen() {
           </button>
         </div>
       </div>
+
+      <ProContextCard
+        eyebrow="Widget Studio"
+        title="Need service-specific buttons, preselects, and advanced widget styling?"
+        description="This designer controls the core wizard experience. Pro adds launch-level controls for how the booking button behaves before a customer even enters the flow."
+        bullets={[
+          "Preset service, agent, location, or category directly from shortcode attributes.",
+          "Skip selected booking steps for focused entry points and faster conversion paths.",
+          "Style button state, modal colors, panel visibility, summary behavior, and widget sizing.",
+        ]}
+        proTab="widget"
+        primaryLabel="See Widget Upgrade"
+      />
 
       {draftPrompt && draftInfo ? (
         <div className="bp-alert bp-alert-warn bp-designer-draft">

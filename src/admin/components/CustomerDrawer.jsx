@@ -38,7 +38,7 @@ export default function CustomerDrawer({ customerId, onClose }) {
   const fullName = `${customer.first_name || ""} ${customer.last_name || ""}`.trim() || customer.name || `#${customer.id || ""}`;
 
   return (
-    <Drawer open={!!customerId} title={`Customer: ${fullName}`} onClose={onClose}>
+    <Drawer open={!!customerId} title={`Customer: ${fullName}`} onClose={onClose} width="440px">
       {err ? <div className="bp-error">{err}</div> : null}
       {loading ? <div className="bp-muted">Loading...</div> : null}
 

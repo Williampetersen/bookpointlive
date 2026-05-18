@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Modal } from "../../ui/Modal";
 
 export default function StepsReorderModal({ open, onClose, steps, onChange }) {
   const [local, setLocal] = useState(steps || []);
@@ -18,54 +19,46 @@ export default function StepsReorderModal({ open, onClose, steps, onChange }) {
 
   if (!open) return null;
 
+  const footer = (
+    <div className="bp-designer-reorder__footer">
+      <button className="bp-btn bp-btn-ghost" onClick={onClose}>Cancel</button>
+      <button
+        className="bp-btn bp-btn-primary"
+        onClick={() => {
+          onChange(local);
+          onClose();
+        }}
+      >
+        Save Order
+      </button>
+    </div>
+  );
+
   return (
-    <div className="bp-modal-overlay">
-      <div className="bp-modal bp-card bp-p-16 bp-w-720">
-        <div className="bp-flex bp-justify-between bp-items-center">
-          <div>
-            <div className="bp-text-lg bp-font-700">Change Order</div>
-            <div className="bp-text-sm bp-muted">Drag & drop steps</div>
-          </div>
-          <button className="bp-btn bp-btn-ghost" onClick={onClose}>Close</button>
-        </div>
-
-        <div className="bp-mt-14 bp-list">
-          {local.map((s, idx) => (
-            <div
-              key={s.key}
-              className="bp-reorder-item"
-              draggable
-              onDragStart={() => setDragIndex(idx)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={() => {
-                if (dragIndex === null) return;
-                move(dragIndex, idx);
-                setDragIndex(null);
-              }}
-            >
-              <div className="bp-reorder-grip">⋮⋮</div>
-              <div className="bp-flex bp-flex-col">
-                <div className="bp-font-700">{s.title || s.key}</div>
-                <div className="bp-text-sm bp-muted">{s.subtitle || ""}</div>
-              </div>
-              <div className="bp-chip">{s.enabled ? "Enabled" : "Disabled"}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className="bp-flex bp-justify-end bp-gap-8 bp-mt-16">
-          <button className="bp-btn bp-btn-ghost" onClick={onClose}>Cancel</button>
-          <button
-            className="bp-btn bp-btn-primary"
-            onClick={() => {
-              onChange(local);
-              onClose();
+    <Modal open={open} title="Change Order" subtitle="Drag and drop steps." onClose={onClose} width="720px" footer={footer}>
+      <div className="bp-list">
+        {local.map((s, idx) => (
+          <div
+            key={s.key}
+            className="bp-reorder-item"
+            draggable
+            onDragStart={() => setDragIndex(idx)}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={() => {
+              if (dragIndex === null) return;
+              move(dragIndex, idx);
+              setDragIndex(null);
             }}
           >
-            Save Order
-          </button>
-        </div>
+            <div className="bp-reorder-grip">::</div>
+            <div className="bp-flex bp-flex-col">
+              <div className="bp-font-700">{s.title || s.key}</div>
+              <div className="bp-text-sm bp-muted">{s.subtitle || ""}</div>
+            </div>
+            <div className="bp-chip">{s.enabled ? "Enabled" : "Disabled"}</div>
+          </div>
+        ))}
       </div>
-    </div>
+    </Modal>
   );
 }

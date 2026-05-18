@@ -12,7 +12,7 @@ final class POINTLYBOOKING_AdminAuditController extends POINTLYBOOKING_Controlle
   }
 
   public function index() : void {
-    $this->require_cap('pointlybooking_manage_settings');
+    $this->require_cap('pointlybooking_manage_tools');
     $has_filter_nonce = $this->has_valid_admin_filter_nonce();
     $events = POINTLYBOOKING_AuditModel::distinct_events();
 

@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { bpFetch } from "../api/client";
+import { useAdminToast } from "../hooks/useAdminToast";
 import { pickImage } from "../ui/wpMedia";
 import { useUnsavedChangesGuard } from "../hooks/useUnsavedChanges";
+import { queueAdminToast } from "../utils/adminToast";
 
 const defaultCurrency = (window.pointlybooking_ADMIN?.currency || "USD").toUpperCase();
 
@@ -51,7 +53,6 @@ export default function ServicesEditScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
 
   const [catsLoading, setCatsLoading] = useState(true);
   const [catsError, setCatsError] = useState("");
@@ -72,6 +73,7 @@ export default function ServicesEditScreen() {
   );
   const [dirty, setDirty] = useState(false);
   const { navigateAfterSave } = useUnsavedChangesGuard(dirty, setDirty);
+  const { showSuccessToast } = useAdminToast();
 
   const title = id ? "Edit Service" : "Add Service";
   const statusLabel = Number(service.is_active) ? "Active" : "Inactive";
@@ -134,12 +136,6 @@ export default function ServicesEditScreen() {
       alive = false;
     };
   }, [id]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(""), 2500);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   function update(patch) {
     setService((prev) => ({ ...prev, ...patch }));
@@ -223,13 +219,16 @@ export default function ServicesEditScreen() {
         });
       }
 
-      setToast("Saved successfully.");
       setDirty(false);
 
       // if creating, redirect into edit URL so refresh works and future saves patch
       if (!id && newId) {
+        queueAdminToast("Changes saved.");
         navigateAfterSave(`admin.php?page=pointlybooking_services_edit&id=${newId}`);
+        return;
       }
+
+      showSuccessToast("Changes saved.");
     } catch (e) {
       console.error(e);
       setError(e?.message || "Save failed");
@@ -256,8 +255,6 @@ export default function ServicesEditScreen() {
   return (
     <div className="myplugin-page bp-service-edit">
       <main className="myplugin-content">
-        {toast ? <div className="bp-toast bp-toast-success">{toast}</div> : null}
-
         <div className="bp-service-edit__head">
           <div>
             <div className="bp-muted bp-text-sm" style={{ fontWeight: 900 }}>
@@ -273,7 +270,7 @@ export default function ServicesEditScreen() {
         {error ? <div className="bp-error">{error}</div> : null}
 
         {loading ? (
-          <div className="bp-card">Loading...</div>
+          <div className="bp-state-card">Loading service details...</div>
         ) : (
           <div className="bp-service-edit__grid">
             <section className="bp-service-edit__main">
@@ -409,9 +406,9 @@ export default function ServicesEditScreen() {
 
                 <div className="bp-service-edit__cats">
                   {catsLoading ? (
-                    <div className="bp-muted" style={{ padding: 10 }}>Loading categories...</div>
+                    <div className="bp-state-card bp-state-card--soft">Loading categories...</div>
                   ) : filteredCategories.length === 0 ? (
-                    <div className="bp-muted" style={{ padding: 10 }}>No categories.</div>
+                    <div className="bp-state-card bp-state-card--soft">No categories.</div>
                   ) : (
                     filteredCategories.map((c) => {
                       const cid = Number(c.id) || 0;
@@ -452,7 +449,7 @@ export default function ServicesEditScreen() {
               <div className="bp-card bp-service-edit__sidecard">
                 <div className="bp-section-title">Image</div>
                 <div className="bp-service-edit__avatar">
-                  {service.image_url ? <img src={service.image_url} alt={service.name || "Service"} /> : <div className="bp-muted">No image</div>}
+                  {service.image_url ? <img src={service.image_url} alt={service.name || "Service"} /> : <div className="bp-media-empty">No image</div>}
                 </div>
                 <div className="bp-service-edit__side-actions">
                   <button type="button" className="bp-top-btn" onClick={onPickImage}>

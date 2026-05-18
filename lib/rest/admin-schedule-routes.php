@@ -2,11 +2,50 @@
 defined('ABSPATH') || exit;
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- This file's wpdb SQL paths interpolate only hardcoded plugin table names with a sanitized WordPress prefix; dynamic values remain prepared or static by design.
 
+function pointlybooking_rest_schedule_request_agent_id(WP_REST_Request $req): int {
+  $agent_id = (int) $req->get_param('agent_id');
+  if ($agent_id > 0) {
+    return $agent_id;
+  }
+
+  $body = $req->get_json_params();
+  if (!is_array($body) || empty($body)) {
+    $decoded = json_decode((string) $req->get_body(), true);
+    if (is_array($decoded)) {
+      $body = $decoded;
+    }
+  }
+
+  return (int) ($body['agent_id'] ?? 0);
+}
+
+function pointlybooking_rest_can_read_schedule(WP_REST_Request $req): bool {
+  $agent_id = pointlybooking_rest_schedule_request_agent_id($req);
+  if ($agent_id > 0) {
+    return current_user_can('pointlybooking_manage_agents')
+      || current_user_can('pointlybooking_manage_bookings')
+      || current_user_can('manage_options');
+  }
+
+  return current_user_can('pointlybooking_manage_settings')
+    || current_user_can('pointlybooking_manage_bookings')
+    || current_user_can('manage_options');
+}
+
+function pointlybooking_rest_can_manage_schedule(WP_REST_Request $req): bool {
+  $agent_id = pointlybooking_rest_schedule_request_agent_id($req);
+  if ($agent_id > 0) {
+    return current_user_can('pointlybooking_manage_agents') || current_user_can('manage_options');
+  }
+
+  return current_user_can('pointlybooking_manage_settings') || current_user_can('manage_options');
+}
+
 add_action('rest_api_init', function () {
   register_rest_route('pointly-booking/v1', '/admin/schedule', [
     'methods' => 'GET',
     'callback' => 'pointlybooking_rest_admin_schedule_get',
-    'permission_callback' => function () { return current_user_can('pointlybooking_manage_settings') || current_user_can('pointlybooking_manage_bookings'); },
+    'permission_callback' => 'pointlybooking_rest_can_read_schedule',
     'args' => [
       'agent_id' => ['required' => false],
     ],
@@ -15,7 +54,7 @@ add_action('rest_api_init', function () {
   register_rest_route('pointly-booking/v1', '/admin/schedule', [
     'methods' => ['POST','PUT'],
     'callback' => 'pointlybooking_rest_admin_schedule_save',
-    'permission_callback' => function () { return current_user_can('pointlybooking_manage_settings') || current_user_can('pointlybooking_manage_bookings'); },
+    'permission_callback' => 'pointlybooking_rest_can_manage_schedule',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/schedule/unavailable', [
@@ -193,7 +232,7 @@ function pointlybooking_rest_admin_schedule_save(WP_REST_Request $req) {
       }
 
       // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Direct database access is intentional here; result freshness or surrounding logic makes local persistent caching inappropriate for this path.
-      $wpdb->insert($t, [
+      $wpdb->insert($schedules_table, [
         'agent_id' => $agent_id > 0 ? $agent_id : null,
         'day_of_week' => $d,
         'start_time' => $st . ':00',

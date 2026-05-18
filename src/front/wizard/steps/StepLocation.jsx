@@ -8,28 +8,30 @@ export default function StepLocation({ locations, value, onChange, onNext, nextL
 
   return (
     <div className="bp-step">
-      <div className="bp-list">
-        {filtered.map((loc) => (
-          <button
-            key={loc.id}
-            type="button"
-            className={String(value) === String(loc.id) ? 'bp-card active' : 'bp-card'}
-            onClick={() => onChange(loc.id)}
-          >
-            <div className="bp-card-row">
-              <img className="bp-card-thumb" src={imgOf(loc, 'location-image.png')} alt="" />
-              <div>
-                <div className="bp-card-title">{loc.name}</div>
-                <div className="bp-card-sub">{loc.address || ''}</div>
+      <div className="bp-step-body">
+        <div className="bp-list">
+          {filtered.map((loc) => (
+            <button
+              key={loc.id}
+              type="button"
+              className={String(value) === String(loc.id) ? 'bp-card active' : 'bp-card'}
+              onClick={() => onChange(loc.id)}
+            >
+              <div className="bp-card-row">
+                <img className="bp-card-thumb" src={imgOf(loc, 'location-image.png')} alt="" />
+                <div>
+                  <div className="bp-card-title">{loc.name}</div>
+                  <div className="bp-card-sub">{loc.address || ''}</div>
+                </div>
               </div>
-            </div>
-          </button>
-        ))}
-        {!filtered.length ? <div className="bp-empty">No locations found.</div> : null}
+            </button>
+          ))}
+          {!filtered.length ? <div className="bp-empty">No locations found.</div> : null}
+        </div>
       </div>
 
       <div className="bp-step-footer">
-        <div />
+        <div className="bp-step-footer__spacer" aria-hidden="true" />
         <button
           type="button"
           className="bp-next"

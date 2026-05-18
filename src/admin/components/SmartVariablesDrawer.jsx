@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { bpFetch } from "../api/client";
+import { Drawer } from "../ui/Drawer";
 
 export default function SmartVariablesDrawer({ eventKey, open, onClose }) {
   const [groups, setGroups] = useState([]);
@@ -50,85 +51,35 @@ export default function SmartVariablesDrawer({ eventKey, open, onClose }) {
   }
 
   return (
-    <div
-      className="bp-drawer-wrap"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) {
-          onClose();
-        }
-      }}
-    >
-      <div className="bp-drawer" style={{ width: "min(520px, 100%)" }}>
-        <div className="bp-drawer-head">
-          <div>
-            <div className="bp-drawer-title">Smart variables</div>
-            <div className="bp-muted" style={{ marginTop: 4 }}>
-              Event: {eventKey}
-            </div>
-          </div>
-          <button className="bp-top-btn" onClick={onClose}>
-            Close
-          </button>
-        </div>
+    <Drawer open={open} title="Smart variables" onClose={onClose} width="520px">
+      <div className="bp-smartvars">
+        <div className="bp-smartvars__event">Event: {eventKey}</div>
 
-        <div className="bp-drawer-body">
-          {error ? <div className="bp-error">{error}</div> : null}
-          {loading ? <div className="bp-muted">Loading variables...</div> : null}
-          {!loading && !error && groups.length === 0 ? (
-            <div className="bp-muted">No variables available.</div>
-          ) : null}
+        {error ? <div className="bp-error">{error}</div> : null}
+        {loading ? <div className="bp-muted">Loading variables...</div> : null}
+        {!loading && !error && groups.length === 0 ? (
+          <div className="bp-muted">No variables available.</div>
+        ) : null}
 
-          {groups.map((group) => (
-            <div key={group.label} style={{ marginBottom: 20 }}>
-              <div className="bp-section-title" style={{ marginBottom: 8 }}>
-                {group.label}
-              </div>
-              <div style={{ display: "grid", gap: 10 }}>
-                {group.variables?.map((variable) => (
-                  <div
-                    key={variable.key}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      padding: "8px 10px",
-                      borderRadius: 12,
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
-                    }}
-                  >
-                    <div>
-                      <div
-                        style={{
-                          fontFamily: "monospace",
-                          fontSize: 13,
-                          marginBottom: 4,
-                        }}
-                      >
-                        {`{{${variable.key}}}`}
-                      </div>
-                      <div className="bp-muted" style={{ fontSize: 12 }}>
-                        {variable.label}
-                      </div>
-                    </div>
-                    <button
-                      className="bp-btn-sm"
-                      style={{
-                        marginLeft: 12,
-                        fontSize: 12,
-                        padding: "6px 10px",
-                      }}
-                      onClick={() => copyValue(variable.key)}
-                    >
-                      {copiedKey === variable.key ? "Copied" : "Copy"}
-                    </button>
+        {groups.map((group) => (
+          <section key={group.label} className="bp-smartvars__group">
+            <div className="bp-section-title bp-smartvars__groupTitle">{group.label}</div>
+            <div className="bp-smartvars__list">
+              {group.variables?.map((variable) => (
+                <div key={variable.key} className="bp-smartvars__row">
+                  <div className="bp-smartvars__meta">
+                    <div className="bp-smartvars__token">{`{{${variable.key}}}`}</div>
+                    <div className="bp-muted bp-smartvars__label">{variable.label}</div>
                   </div>
-                ))}
-              </div>
+                  <button type="button" className="bp-btn-sm bp-smartvars__copyBtn" onClick={() => copyValue(variable.key)}>
+                    {copiedKey === variable.key ? "Copied" : "Copy"}
+                  </button>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </section>
+        ))}
       </div>
-    </div>
+    </Drawer>
   );
 }

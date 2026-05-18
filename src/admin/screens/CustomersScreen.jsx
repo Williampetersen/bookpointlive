@@ -4,6 +4,7 @@ import CustomerDrawer from "../components/CustomerDrawer";
 import { Drawer } from "../ui/Drawer";
 
 export default function CustomersScreen() {
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth < 768);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState("desc");
   const [page, setPage] = useState(1);
@@ -39,6 +40,12 @@ export default function CustomersScreen() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 768);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     load();
@@ -115,14 +122,14 @@ export default function CustomersScreen() {
 
       {err ? <div className="bp-error">{err}</div> : null}
 
-      <div className="bp-cards" style={{ marginBottom: 14 }}>
+      <div className="bp-cards bp-customers__kpis">
         <div className="bp-card">
           <div className="bp-card-label">Total (filtered)</div>
           <div className="bp-card-value">{loading ? "..." : total}</div>
         </div>
       </div>
 
-      <div className="bp-card" style={{ marginBottom: 14 }}>
+      <div className="bp-card bp-customers__filters">
         <form className="bp-filters" onSubmit={onSearchSubmit}>
           <input
             className="bp-input"
@@ -149,56 +156,100 @@ export default function CustomersScreen() {
         </form>
       </div>
 
-      <div className="bp-card">
-        <div className="bp-table">
-          <div className="bp-tr bp-th" style={rowStyle}>
-            <div>ID</div>
-            <div>Name</div>
-            <div>Email</div>
-            <div>Phone</div>
-            <div>Bookings</div>
-            <div>Created</div>
-            <div>Actions</div>
-          </div>
-
-          {loading ? <div className="bp-muted" style={{ padding: 10 }}>Loading...</div> : null}
-
-          {!loading &&
-            items.map((c) => {
-              const fullName = `${c.first_name || ""} ${c.last_name || ""}`.trim();
-              const name = fullName || c.name || `#${c.id}`;
-              const bookings = c.bookings_count ?? c.booking_count ?? 0;
-              return (
-                <div key={c.id} className="bp-tr" style={rowStyle}>
-                  <div>#{c.id}</div>
-                  <div>
-                    <div style={{ fontWeight: 1100 }}>{name}</div>
-                  </div>
-                  <div>{c.email || ""}</div>
-                  <div>{c.phone || ""}</div>
-                  <div>{bookings}</div>
-                  <div className="bp-muted">{c.created_at || "?"}</div>
-                  <div style={{ display: "flex", gap: 6, justifyContent: "flex-end", justifySelf: "end" }}>
-                    <button className="bp-btn" onClick={() => setSelectedId(c.id)}>
-                      View
-                    </button>
-                    <button className="bp-btn" onClick={() => goEdit(c.id)}>
-                      Edit
-                    </button>
-                    <button className="bp-btn" onClick={() => deleteCustomer(c.id)}>
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-
-          {!loading && items.length === 0 ? (
-            <div className="bp-muted" style={{ padding: 10 }}>
-              No customers found.
+      <div className="bp-card bp-customers__list">
+        {!isMobile ? (
+          <div className="bp-table">
+            <div className="bp-tr bp-th" style={rowStyle}>
+              <div>ID</div>
+              <div>Name</div>
+              <div>Email</div>
+              <div>Phone</div>
+              <div>Bookings</div>
+              <div>Created</div>
+              <div>Actions</div>
             </div>
-          ) : null}
-        </div>
+
+            {loading ? <div className="bp-state-card bp-state-card--inline">Loading customers...</div> : null}
+
+            {!loading &&
+              items.map((c) => {
+                const fullName = `${c.first_name || ""} ${c.last_name || ""}`.trim();
+                const name = fullName || c.name || `#${c.id}`;
+                const bookings = c.bookings_count ?? c.booking_count ?? 0;
+                return (
+                  <div key={c.id} className="bp-tr" style={rowStyle}>
+                    <div>#{c.id}</div>
+                    <div>
+                      <div style={{ fontWeight: 1100 }}>{name}</div>
+                    </div>
+                    <div>{c.email || ""}</div>
+                    <div>{c.phone || ""}</div>
+                    <div>{bookings}</div>
+                    <div className="bp-muted">{c.created_at || "?"}</div>
+                    <div className="bp-customers__actions">
+                      <button className="bp-btn" onClick={() => setSelectedId(c.id)}>
+                        View
+                      </button>
+                      <button className="bp-btn" onClick={() => goEdit(c.id)}>
+                        Edit
+                      </button>
+                      <button className="bp-btn" onClick={() => deleteCustomer(c.id)}>
+                        Delete
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+            {!loading && items.length === 0 ? (
+              <div className="bp-state-card bp-state-card--inline">
+                No customers found.
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <div className="bp-customers__cards">
+            {loading ? <div className="bp-state-card bp-state-card--inline">Loading customers...</div> : null}
+
+            {!loading &&
+              items.map((c) => {
+                const fullName = `${c.first_name || ""} ${c.last_name || ""}`.trim();
+                const name = fullName || c.name || `#${c.id}`;
+                const bookings = c.bookings_count ?? c.booking_count ?? 0;
+                return (
+                  <div key={c.id} className="bp-customer-card">
+                    <div className="bp-customer-card__top">
+                      <div className="bp-customer-card__id">#{c.id}</div>
+                      <div className="bp-customer-card__count">{bookings} bookings</div>
+                    </div>
+                    <div className="bp-customer-card__name">{name}</div>
+                    {c.email ? <div className="bp-customer-card__meta">{c.email}</div> : null}
+                    {c.phone ? <div className="bp-customer-card__meta">{c.phone}</div> : null}
+                    <div className="bp-customer-card__foot">
+                      <div className="bp-customer-card__created">{c.created_at || "?"}</div>
+                      <div className="bp-customer-card__actions">
+                        <button className="bp-btn" onClick={() => setSelectedId(c.id)}>
+                          View
+                        </button>
+                        <button className="bp-btn" onClick={() => goEdit(c.id)}>
+                          Edit
+                        </button>
+                        <button className="bp-btn" onClick={() => deleteCustomer(c.id)}>
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+
+            {!loading && items.length === 0 ? (
+              <div className="bp-state-card bp-state-card--inline">
+                No customers found.
+              </div>
+            ) : null}
+          </div>
+        )}
 
         <div className="bp-pager">
           <button className="bp-top-btn" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>

@@ -2,222 +2,152 @@
 defined('ABSPATH') || exit;
 // phpcs:disable WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- This file's wpdb SQL paths interpolate only hardcoded plugin table names with a sanitized WordPress prefix; dynamic values remain prepared or static by design.
 
+function pointlybooking_rest_can_manage_promo_codes(): bool {
+  return current_user_can('pointlybooking_manage_settings') || current_user_can('manage_options');
+}
+
+function pointlybooking_rest_can_manage_audit_logs(): bool {
+  return current_user_can('pointlybooking_manage_tools') || current_user_can('manage_options');
+}
+
+function pointlybooking_rest_can_manage_admin_tools(): bool {
+  return current_user_can('pointlybooking_manage_tools') || current_user_can('manage_options');
+}
+
+function pointlybooking_rest_can_read_customers(): bool {
+  return current_user_can('pointlybooking_manage_customers') || current_user_can('manage_options');
+}
+
+function pointlybooking_rest_can_manage_customers(): bool {
+  return current_user_can('pointlybooking_manage_customers') || current_user_can('manage_options');
+}
+
 add_action('rest_api_init', function () {
 
   register_rest_route('pointly-booking/v1', '/admin/customers', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_customers_list',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_customers')
-        || current_user_can('pointlybooking_manage_bookings')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_read_customers',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/customers/(?P<id>\d+)', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_customer_get',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_customers')
-        || current_user_can('pointlybooking_manage_bookings')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_read_customers',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/customers/(?P<id>\d+)', [
     'methods'  => ['PUT','PATCH'],
     'callback' => 'pointlybooking_rest_admin_customer_update',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_customers')
-        || current_user_can('pointlybooking_manage_bookings')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_customers',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/customers/(?P<id>\d+)', [
     'methods'  => 'DELETE',
     'callback' => 'pointlybooking_rest_admin_customer_delete',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_customers')
-        || current_user_can('pointlybooking_manage_bookings')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_customers',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/customers', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_customer_create',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_customers')
-        || current_user_can('pointlybooking_manage_bookings')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_customers',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/customers/form-fields', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_customer_form_fields',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_customers')
-        || current_user_can('pointlybooking_manage_bookings')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_read_customers',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/promo-codes', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_promo_codes_list',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_promo_codes',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/promo-codes', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_promo_codes_create',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_promo_codes',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/promo-codes/(?P<id>\\d+)', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_promo_codes_get',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_promo_codes',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/promo-codes/(?P<id>\\d+)', [
     'methods'  => 'PATCH',
     'callback' => 'pointlybooking_rest_admin_promo_codes_update',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_promo_codes',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/promo-codes/(?P<id>\\d+)', [
     'methods'  => 'DELETE',
     'callback' => 'pointlybooking_rest_admin_promo_codes_delete',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_promo_codes',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/promo-codes/(?P<id>\\d+)/duplicate', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_promo_codes_duplicate',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_services')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_promo_codes',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/audit-logs', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_audit_logs_list',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_settings')
-        || current_user_can('pointlybooking_manage_tools')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_audit_logs',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/audit-logs/meta', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_audit_logs_meta',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_settings')
-        || current_user_can('pointlybooking_manage_tools')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_audit_logs',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/audit-logs/clear', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_audit_logs_clear',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_settings')
-        || current_user_can('pointlybooking_manage_tools')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_audit_logs',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/audit-logs/export', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_audit_logs_export',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_settings')
-        || current_user_can('pointlybooking_manage_tools')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_audit_logs',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/tools/status', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_tools_status',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_tools')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_admin_tools',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/tools/run/(?P<action>[a-z0-9_-]+)', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_tools_run',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_tools')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_admin_tools',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/tools/report', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_tools_report',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_tools')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_admin_tools',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/tools/export-settings', [
     'methods'  => 'GET',
     'callback' => 'pointlybooking_rest_admin_tools_export_settings',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_tools')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_admin_tools',
   ]);
 
   register_rest_route('pointly-booking/v1', '/admin/tools/import-settings', [
     'methods'  => 'POST',
     'callback' => 'pointlybooking_rest_admin_tools_import_settings',
-    'permission_callback' => function () {
-      return current_user_can('pointlybooking_manage_tools')
-        || current_user_can('pointlybooking_manage_settings')
-        || current_user_can('manage_options');
-    },
+    'permission_callback' => 'pointlybooking_rest_can_manage_admin_tools',
   ]);
 });
 
@@ -844,6 +774,7 @@ function pointlybooking_rest_admin_tools_status(WP_REST_Request $req) {
       'tables_total' => count($tables),
       'db_version' => $db_version,
       'plugin_version' => $plugin_version,
+      'demo' => class_exists('POINTLYBOOKING_DemoHelper') ? POINTLYBOOKING_DemoHelper::status() : null,
     ],
   ], 200);
 }
@@ -867,15 +798,48 @@ function pointlybooking_rest_admin_tools_run(WP_REST_Request $req) {
       return new WP_REST_Response(['status' => 'error', 'message' => 'Demo helper missing'], 500);
     }
     $body = $req->get_json_params() ?: [];
+    $preset = sanitize_key((string)($body['preset'] ?? ''));
     $services = max(0, min(50, absint($body['services'] ?? 3)));
     $agents = max(0, min(50, absint($body['agents'] ?? 3)));
     $customers = max(0, min(200, absint($body['customers'] ?? 5)));
     $bookings = max(0, min(500, absint($body['bookings'] ?? 10)));
-    $result = POINTLYBOOKING_DemoHelper::generate($services, $agents, $customers, $bookings);
+    $result = POINTLYBOOKING_DemoHelper::generate($services, $agents, $customers, $bookings, [
+      'preset' => $preset,
+    ]);
     if (class_exists('POINTLYBOOKING_AuditHelper')) {
       POINTLYBOOKING_AuditHelper::log('tools_demo_generated', ['actor_type' => 'admin', 'meta' => $result]);
     }
-    return new WP_REST_Response(['status' => 'success', 'message' => 'Demo data generated', 'data' => $result], 200);
+    $label = sanitize_text_field((string)($result['preset_label'] ?? 'demo scenario'));
+    return new WP_REST_Response(['status' => 'success', 'message' => sprintf('Demo data generated for %s', $label), 'data' => $result], 200);
+  }
+
+  if ($action === 'create_demo_page') {
+    if (!class_exists('POINTLYBOOKING_DemoHelper')) {
+      return new WP_REST_Response(['status' => 'error', 'message' => 'Demo helper missing'], 500);
+    }
+    $body = $req->get_json_params() ?: [];
+    $result = POINTLYBOOKING_DemoHelper::create_demo_page([
+      'preset' => sanitize_key((string)($body['preset'] ?? '')),
+    ]);
+    if (empty($result['page'])) {
+      return new WP_REST_Response(['status' => 'error', 'message' => $result['message'] ?? 'Unable to create demo page'], 500);
+    }
+    if (class_exists('POINTLYBOOKING_AuditHelper')) {
+      POINTLYBOOKING_AuditHelper::log('tools_demo_page_created', ['actor_type' => 'admin', 'meta' => $result]);
+    }
+    $message = !empty($result['updated']) ? 'Demo booking page updated' : 'Demo booking page created';
+    return new WP_REST_Response(['status' => 'success', 'message' => $message, 'data' => $result], 200);
+  }
+
+  if ($action === 'reset_demo') {
+    if (!class_exists('POINTLYBOOKING_DemoHelper')) {
+      return new WP_REST_Response(['status' => 'error', 'message' => 'Demo helper missing'], 500);
+    }
+    $result = POINTLYBOOKING_DemoHelper::reset_demo();
+    if (class_exists('POINTLYBOOKING_AuditHelper')) {
+      POINTLYBOOKING_AuditHelper::log('tools_demo_reset', ['actor_type' => 'admin', 'meta' => $result]);
+    }
+    return new WP_REST_Response(['status' => 'success', 'message' => 'Demo data removed', 'data' => $result], 200);
   }
 
   if ($action === 'reset_cache') {

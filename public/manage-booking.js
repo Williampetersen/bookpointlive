@@ -54,6 +54,12 @@
     var serviceId = parseInt(root.getAttribute("data-service-id") || "0", 10) || 0;
     var agentId = parseInt(root.getAttribute("data-agent-id") || "0", 10) || 0;
     var excludeBookingId = parseInt(root.getAttribute("data-exclude-booking-id") || "0", 10) || 0;
+    var manageKey = root.getAttribute("data-manage-key") || "";
+
+    if (!manageKey) {
+      var keyField = root.querySelector('input[name="key"]');
+      manageKey = keyField && typeof keyField.value === "string" ? keyField.value : "";
+    }
 
     var dateInput = root.querySelector(".bp-r-date");
     var timeSelect = root.querySelector(".bp-r-time");
@@ -103,12 +109,18 @@
       timeSelect.disabled = true;
       setMessage(msgEl, cfg.i18n.loadingSlots || "Loading available times...");
 
-      var url = buildSlotsUrl(cfg.restUrl, {
+      var params = {
         service_id: String(serviceId),
         agent_id: String(agentId),
         exclude_booking_id: String(excludeBookingId),
         date: dateYmd,
-      });
+      };
+
+      if (manageKey) {
+        params.key = manageKey;
+      }
+
+      var url = buildSlotsUrl(cfg.restUrl, params);
 
       fetch(url, { credentials: "same-origin" })
         .then(function (r) {
